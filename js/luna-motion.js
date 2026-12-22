@@ -135,6 +135,7 @@
     function paintHome() {
         const today = $('.lv-today'), num = $('.luna-streak-num'), card = $('#lv-question');
         const streak = $('.luna-streak');
+        if (streak) { streak.tabIndex = 0; streak.setAttribute('role', 'button'); streak.setAttribute('aria-label', 'Insights'); }
         if (streak && num && !$('.lv-count', streak)) {
             const n = +num.textContent, line = document.createElement('p');
             line.className = 'lv-count';
@@ -199,6 +200,14 @@
         card.addEventListener('click', answer);
         $('#journals-list-view').append(card);
         icons();
+        // the streak panel opens Insights (through the stats strip, which main.js already wires up)
+        const openInsights = (e) => {
+            if (!e.target.closest('.luna-streak') || (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ')) return;
+            e.preventDefault();
+            const widget = $('.insights-widget'); if (widget) widget.click();
+        };
+        document.addEventListener('click', openInsights);
+        document.addEventListener('keydown', openInsights);
         const run = () => queueMicrotask(paintHome);
         onKids($('#luna-home-extras'), run);
         onKids($('#insights-widget-container'), run);
