@@ -25,6 +25,15 @@
     setTheme(current());
     system.addEventListener('change', () => setTheme(current()));
 
+    /* any Hebrew in a block makes it RTL, even when it opens with English or a link */
+    function bidi(el, deep = true) {
+        const blocks = deep ? el.querySelectorAll('div,p,li,blockquote,label') : [];
+        [el, ...blocks].forEach((b) => {
+            const t = b.textContent, dir = /[\u0590-\u05FF]/.test(t) || !/[A-Za-z]/.test(t) ? 'rtl' : 'ltr';
+            if (b.getAttribute('dir') !== dir) b.setAttribute('dir', dir);
+        });
+    }
+
     function row(card) {
         if (card.classList.contains('lv-row')) return;
         const j = ((window.appData && window.appData.journals) || []).find((x) => x.id === card.dataset.journalId || x.id === window.appData.currentJournalId);
@@ -39,6 +48,7 @@
         const meta = $('.metadata', card);
         if (meta && meta.firstChild) meta.firstChild.textContent = emoji ? '' : d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
         const body = $('.body-text', card);   // never edit its contents: main.js saves it back
+        if (body) bidi(body);
         if (body) requestAnimationFrame(() => body.classList.toggle('lv-long', body.scrollHeight > body.clientHeight + 4));
     }
 
@@ -49,6 +59,13 @@
             new MutationObserver(run).observe(el, { childList: true });
             run();
         });
+
+        const composer = $('#composer-view');
+        new MutationObserver(() => {
+            const ta = $('#entry-textarea'); if (!ta) return;
+            bidi(ta, !ta.isContentEditable);   // edit mode: leave saved markup untouched until typing
+            ta.addEventListener('input', () => bidi(ta));
+        }).observe(composer, { childList: true });
 
         const list = $('#journals-list-view');
         const today = document.createElement('h1');
@@ -122,17 +139,21 @@
             if (!badge) today.append(badge = document.createElement('em'));
             badge.innerHTML = `<b>${num.textContent}</b>ימים ברצף`;
         }
-        document.querySelectorAll('.luna-memory-card').forEach((m) => {
-            if ($('.lv-stamp', m)) return;
-            const j = journals().find((x) => x.id === m.dataset.journalId), e = j && j.entries && j.entries[m.dataset.id];
-            if (e) m.insertAdjacentHTML('afterbegin', `<span class="lv-stamp">${new Date(e.date).getFullYear()}</span>`);
-        });
+        const mems = [...document.querySelectorAll('.luna-memory-card')];
+        let hint = $('.lv-past');
+        if (today && mems.length && !hint) {
+            today.insertBefore(hint = document.createElement('button'), $('em', today));
+            hint.className = 'lv-past';
+            hint.innerHTML = '<i data-lucide="history"></i>ביום הזה';
+            hint.addEventListener('click', past);
+            icons();
+        } else if (hint && !mems.length) hint.remove();
         if (!card || !window.appData.currentUser) return;
         card.hidden = !journals().length;
         const j = diary365();
         const done = j && Object.values(j.entries || {}).some((e) => new Date(e.date).toDateString() === new Date().toDateString());
         $('p', card).textContent = j ? question(j) : 'שאלה אחת ביום, שנה שלמה.';
-        $('span', card).textContent = !j ? 'יצירת יומן 365' : done ? `${j.name}, נשמר היום ✓` : `נשמר ביומן ${j.name}`;
+        $('span', card).textContent = !j ? 'יצירת יומן 365' : done ? 'נענתה היום ✓' : '';
     }
     function answer() {
         const j = diary365();
@@ -151,13 +172,24 @@
         }
         const field = $('#entry-textarea .answer-text'); if (field) field.focus();
     }
-    document.addEventListener('click', (e) => {
-        const mem = e.target.closest('.luna-memory-card');
-        if (mem && !mem.classList.contains('lv-open')) {   // first tap unfolds, second opens
-            e.preventDefault(); e.stopPropagation();
-            mem.classList.add('lv-open'); mem.setAttribute('aria-expanded', 'true');
-        }
-    }, true);
+    function past() {
+        const root = document.createElement('div');
+        root.className = 'luna-sheet-root';
+        root.innerHTML = '<div class="luna-sheet-scrim"></div><div class="luna-sheet lv-sheet" role="dialog" aria-label="ביום הזה"><h3>ביום הזה</h3></div>';
+        root.firstChild.addEventListener('click', () => root.remove());
+        document.querySelectorAll('.luna-memory-card').forEach((card) => {
+            const j = journals().find((x) => x.id === card.dataset.journalId), e = j && j.entries && j.entries[card.dataset.id];
+            if (!e) return;
+            const item = document.createElement('button');
+            item.innerHTML = '<b></b><span></span>';
+            item.firstChild.textContent = new Date(e.date).getFullYear();
+            item.lastChild.textContent = $('.body-text', card).textContent;
+            bidi(item.lastChild);
+            item.addEventListener('click', () => { root.remove(); card.click(); });
+            root.lastChild.append(item);
+        });
+        document.body.append(root);
+    }
     function daily() {
         const card = document.createElement('button');
         card.id = 'lv-question'; card.type = 'button'; card.hidden = true;
