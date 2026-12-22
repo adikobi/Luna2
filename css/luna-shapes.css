@@ -1,0 +1,11 @@
+/* Luna shapes: a few moon-drop accents. Everything else keeps its own quiet corners.
+   Load after luna-polish.css. */
+
+/* home: today's question */
+#lv-question { border-radius: 20px 2px 20px 2px; }
+
+/* diary: the date drop */
+.lv-row>.lv-date{border-radius:26px 8px 26px 26px}
+
+/* insights: the summary panel */
+.lv-ins{border-radius:40px 28px 28px 28px}
