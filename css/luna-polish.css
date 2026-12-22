@@ -70,19 +70,23 @@ body:not([data-luna-view=list]) #add-journal-fab{display:none!important}
 #luna-home-extras{display:contents}
 #journals-list-view .lv-today,.luna-card.luna-streak,#lv-question{flex-shrink:0;margin:0 12px 10px}
 #journals-list-view .lv-today{order:-4;display:block;position:relative;margin:0;padding:22px 24px 16px;font-size:34px}
-.luna-card.luna-streak{order:-3;display:block;padding:16px 16px 18px;border:0;border-radius:28px;background:#000;color:#F6F5EF}
+.luna-card.luna-streak{order:-3;display:block;padding:16px 16px 18px;border-radius:28px;background:var(--paper);border:1px solid var(--line)}
 .luna-streak-num,.luna-streak-title,#luna-prompt-card{display:none!important}
 .lv-count{font-size:15px;font-weight:700;margin:0 4px 16px}
 .luna-week{justify-content:space-between}
-.luna-day{color:#D6CAB6;gap:8px}
-.luna-day b,.luna-day.today:not(.on) b{width:26px;height:26px;background:none;box-shadow:inset -8px 3px 0 -1px #AAAC9B}
-.luna-day.on b{background:#D6CAB6;box-shadow:0 0 12px #d6cab680}
-.luna-day.today b{outline:1.5px solid #D6CAB6;outline-offset:3px}
-#lv-question{order:-2;display:grid;grid-template-columns:1fr auto;gap:18px 12px;align-items:center;padding:24px 22px 18px;border-radius:30px;background:#D6CAB6;color:#000;text-align:right}
+.luna-day{color:var(--soft);gap:8px}
+.luna-day b,.luna-day.today:not(.on) b{width:26px;height:26px;background:none;box-shadow:inset -8px 3px 0 -1px #452829}
+.luna-day.on b{background:#452829;box-shadow:none}
+.luna-day.today b{outline:1.5px solid #452829;outline-offset:3px}
+#lv-question{order:-2;display:grid;grid-template-columns:1fr auto;gap:4px 14px;align-items:center;padding:18px 20px;border-radius:24px;background:#D6CAB6;color:#000;text-align:right}
 #lv-question[hidden]{display:none}
-#lv-question p{grid-column:1/-1;font-size:27px;font-weight:500;line-height:1.3;letter-spacing:-.01em}
-#lv-question span{font-size:13px;opacity:.75}
-#lv-question svg{width:52px;height:52px;padding:14px;border-radius:50%;background:#452829;color:#F6F5EF}
+#lv-question p{font-size:20px;font-weight:500;line-height:1.35}
+#lv-question span{grid-row:2;font-size:13px}
+#lv-question span:empty{display:none}
+#lv-question svg{grid-column:2;grid-row:1;width:44px;height:44px;padding:12px;border-radius:50%;background:#452829;color:#F6F5EF}
+
+/* diaries get their own titled section */
+#journals-list-view>main::before{content:"היומנים שלי";display:block;margin:18px 16px 4px;padding-top:18px;border-top:1px solid var(--line);font-size:20px;font-weight:800}
 
 /* past day: a hint in the header, opens a sheet */
 .luna-memory-card{display:none!important}
@@ -102,30 +106,51 @@ body:not([data-luna-view=list]) #add-journal-fab{display:none!important}
 .body-text,#entry-textarea,.question-text,.answer-text,.journal-name,#lv-question p,.lv-sheet span,.checklist-item label{overflow-wrap:anywhere;min-width:0;text-align:start}
 a[href^=http]{direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}
 
-/* splash: a crescent rising in a black sky */
-#splash-screen-overlay,:root[data-theme=dark] #splash-screen-overlay{background:radial-gradient(130% 55% at 50% 118%,#452829 0 55%,#0000 56%),radial-gradient(1.5px 1.5px at 18% 22%,#F6F5EF 50%,#0000),radial-gradient(1px 1px at 78% 14%,#F6F5EF 50%,#0000),radial-gradient(2px 2px at 84% 38%,#D6CAB6 50%,#0000),radial-gradient(1px 1px at 30% 62%,#D6CAB6 50%,#0000),#000;color:#F6F5EF}
-#splash-screen-overlay .logo-container{width:148px;height:148px;border-radius:50%;box-shadow:inset -34px 16px 0 0 #D6CAB6;rotate:-8deg;filter:drop-shadow(0 0 22px #d6cab655);animation:lv-rise 1.3s cubic-bezier(.23,1,.32,1) both}
+/* splash: flat maroon, small crescent, wordmark */
+#splash-screen-overlay{background:#452829;color:#F6F5EF}
+#splash-screen-overlay .logo-container{width:34px;height:34px;border-radius:50%;box-shadow:inset -9px 4px 0 0 #D6CAB6;margin-bottom:18px}
 #splash-screen-overlay .logo-container>*{display:none}
-#splash-screen-overlay .splash-title{margin-top:36px;font-size:64px;font-weight:300;letter-spacing:.02em;animation:lv-in .8s .35s both}
-#splash-screen-overlay .splash-subtitle{font-size:16px;color:#D6CAB6;animation:lv-in .8s .6s both}
-@keyframes lv-rise{from{opacity:0;translate:0 40px;box-shadow:inset -3px 2px 0 0 #D6CAB6}}
-@keyframes lv-in{from{opacity:0;translate:0 10px}}
+#splash-screen-overlay .splash-title{font-size:76px;font-weight:300;letter-spacing:-.02em;line-height:1}
+#splash-screen-overlay .splash-subtitle{position:absolute;bottom:calc(48px + var(--sb));font-size:14px;letter-spacing:.04em;color:#D6CAB6}
+#splash-screen-overlay>:not(#_){animation:lv-fade .7s ease-out both}
+@keyframes lv-fade{from{opacity:0}}
 
 /* Insights title leads the screen */
 #insights-view .timeline-top-bar{position:static;flex-wrap:wrap;direction:rtl}
 #insights-view .timeline-top-bar>span{display:none}
 #insights-view .insights-title{width:100%;margin-top:8px;padding:0 4px;direction:ltr;text-align:left;font-size:60px;font-weight:800;letter-spacing:-.05em;line-height:1.1}
 
-/* dark: only black, maroon, sand and muslin, laid out like the light mode */
-:root[data-theme=dark]{color-scheme:dark;--muslin:#000;--paper:#000;--sand:#452829;--sage:#452829;--wine:#D6CAB6;--ink:#F6F5EF;--soft:#B8AE9F;--line:#d6cab640;--mood-1:#452829;--mood-2:#7d5a55;--mood-3:#8f8377;--mood-4:#D6CAB6;--mood-5:#F6F5EF}
-:root[data-theme=dark] .journal-list-item-wrapper .journal-list-item{background:#D6CAB6;color:#000;box-shadow:none}
-:root[data-theme=dark] .journal-list-item-wrapper:nth-child(4n+2) .journal-list-item{background:#452829;color:#F6F5EF}
-:root[data-theme=dark] .journal-list-item-wrapper:nth-child(4n+3) .journal-list-item,:root[data-theme=dark] .journal-list-item-wrapper .journal-list-item.folder{background:#000;color:#D6CAB6;box-shadow:inset 0 0 0 1.5px #D6CAB6}
-:root[data-theme=dark] .luna-card.luna-streak{border:1px solid var(--line)}
-:root[data-theme=dark] #lv-question{background:#452829;color:#F6F5EF}
+
+/* dark: black page, one maroon object (the question), sand only as small accents */
+:root[data-theme=dark]{color-scheme:dark;--muslin:#000;--paper:#120E0E;--sand:#1E1818;--sage:#452829;--wine:#D6CAB6;--ink:#F1EDE4;--soft:#958D83;--line:#ffffff17;--mood-1:#6b3a3d;--mood-2:#8a605a;--mood-3:#8f8377;--mood-4:#D6CAB6;--mood-5:#F1EDE4}
+:root[data-theme=dark] .luna-card.luna-streak{background:none;border:0;padding-block:6px}
+:root[data-theme=dark] .luna-day b,:root[data-theme=dark] .luna-day.today:not(.on) b{box-shadow:inset -8px 3px 0 -1px #d6cab65c}
+:root[data-theme=dark] .luna-day.on b{background:#D6CAB6;box-shadow:none}
+:root[data-theme=dark] .luna-day.today b{outline-color:#D6CAB6}
+:root[data-theme=dark] #lv-question{background:#452829;color:#F1EDE4}
 :root[data-theme=dark] #lv-question svg{background:#D6CAB6;color:#000}
-:root[data-theme=dark] :is(.journals-list-header,.composer-toolbar){background:#452829;color:#F6F5EF}
+
+/* dark diaries: quiet rows instead of colour blocks */
+:root[data-theme=dark] #journals-list-container{gap:0;padding-inline:20px}
+:root[data-theme=dark] .journal-list-item-wrapper{grid-column:1/-1;border-bottom:1px solid var(--line)}
+:root[data-theme=dark] .journal-list-item-wrapper .journal-list-item.journal-list-item{height:76px;flex-direction:row;align-items:center;justify-content:flex-start;gap:16px;padding:0;border-radius:0;background:none;color:#F1EDE4;box-shadow:none}
+:root[data-theme=dark] .journal-list-item .journal-icon{width:44px!important;height:44px!important;padding:11px;border-radius:50%;background:#1E1818;color:#D6CAB6}
+:root[data-theme=dark] .journal-list-item.folder .journal-icon{background:#D6CAB6;color:#000}
+:root[data-theme=dark] .journal-list-item .journal-name{margin:0;font-size:19px;font-weight:500}
+:root[data-theme=dark] :is(.delete-journal-btn,.edit-journal-btn,.luna-drag){top:20px;bottom:auto}
+:root[data-theme=dark] .luna-drag{left:92px}
+:root[data-theme=dark] :is(.journals-list-header,.composer-toolbar){background:#1E1818;color:#F1EDE4;border:1px solid var(--line)}
+
+/* dark notes: text on pure black, date without a filled capsule */
+:root[data-theme=dark] .lv-row>.lv-date{background:none;color:#958D83}
+:root[data-theme=dark] .lv-date b{color:#D6CAB6}
+:root[data-theme=dark] .lv-row.lv-now>.lv-date{background:#452829;color:#F1EDE4}
+:root[data-theme=dark] .lv-row.lv-now b{color:#F1EDE4}
+:root[data-theme=dark] .month-header{color:#D6CAB6;font-size:15px}
+:root[data-theme=dark] .lv-row .body-text{color:#CFC9BF}
+:root[data-theme=dark] .lv-row .body-text>strong:first-child{color:#F6F5EF}
+:root[data-theme=dark] :is(#composer-view,.answer-text){background:#000}
+:root[data-theme=dark] .answer-text{border:1px solid var(--line)}
 :root[data-theme=dark] :is(.modal-content,.luna-sheet,.lv-ins,.insights-calendar){border:1px solid var(--line)}
-:root[data-theme=dark] #composer-view{background:#000}
 :root[data-theme=dark] .lv-tabs::before{background:#D6CAB6}
 :root[data-theme=dark] .lv-tabs [aria-pressed=true],:root[data-theme=dark] .lv-tabs [aria-pressed=true] b{color:#000}
