@@ -115,9 +115,8 @@ a[href^=http]{direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}
 @keyframes lv-moon{from{translate:-14% -14%}}
 @keyframes lv-word{from{opacity:0;translate:0 18px}}
 /* PIN: a clear, centred crescent */
-.pin-logo{width:72px;height:72px;margin:0 auto 8px;background:var(--wine);-webkit-mask:var(--crescent) center/contain no-repeat;mask:var(--crescent) center/contain no-repeat;--crescent:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 20 20'%3E%3Cpath d='M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z'/%3E%3C/svg%3E")}
+.pin-logo{width:72px;height:72px;margin:0 auto 8px;background:var(--wine);-webkit-mask:var(--crescent) center/contain no-repeat;mask:var(--crescent) center/contain no-repeat}
 .pin-logo>*{display:none}
-:root[data-theme=dark] .luna-card.luna-streak{border:1px solid var(--line)}
 
 /* Insights title leads the screen */
 #insights-view .timeline-top-bar{position:static;flex-wrap:wrap;direction:rtl}
@@ -126,34 +125,10 @@ a[href^=http]{direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}
 
 
 /* dark: black page, one maroon object (the question), sand only as small accents */
-:root[data-theme=dark]{color-scheme:dark;--muslin:#000;--paper:#120E0E;--sand:#1E1818;--sage:#452829;--wine:#D6CAB6;--ink:#F1EDE4;--soft:#958D83;--line:#ffffff17;--mood-1:#6b3a3d;--mood-2:#8a605a;--mood-3:#8f8377;--mood-4:#D6CAB6;--mood-5:#F1EDE4}
-:root[data-theme=dark] #lv-question{background:#452829;color:#F1EDE4}
-:root[data-theme=dark] #lv-question svg{background:#D6CAB6;color:#000}
 
 /* dark diaries: quiet rows instead of colour blocks */
-:root[data-theme=dark] #journals-list-container{gap:0;padding-inline:20px}
-:root[data-theme=dark] .journal-list-item-wrapper{grid-column:1/-1;border-bottom:1px solid var(--line)}
-:root[data-theme=dark] .journal-list-item-wrapper .journal-list-item.journal-list-item{height:76px;flex-direction:row;align-items:center;justify-content:flex-start;gap:16px;padding:0;border-radius:0;background:none;color:#F1EDE4;box-shadow:none}
-:root[data-theme=dark] .journal-list-item .journal-icon{width:44px!important;height:44px!important;padding:11px;border-radius:50%;background:#1E1818;color:#D6CAB6}
-:root[data-theme=dark] .journal-list-item.folder .journal-icon{background:#D6CAB6;color:#000}
-:root[data-theme=dark] .journal-list-item .journal-name{margin:0;font-size:19px;font-weight:500}
-:root[data-theme=dark] :is(.delete-journal-btn,.edit-journal-btn,.luna-drag){top:20px;bottom:auto}
-:root[data-theme=dark] .luna-drag{left:92px}
-:root[data-theme=dark] :is(.journals-list-header,.composer-toolbar){background:#1E1818;color:#F1EDE4;border:1px solid var(--line)}
 
 /* dark notes: text on pure black, date without a filled capsule */
-:root[data-theme=dark] .lv-row>.lv-date{background:none;color:#958D83}
-:root[data-theme=dark] .lv-date b{color:#D6CAB6}
-:root[data-theme=dark] .lv-row.lv-now>.lv-date{background:#452829;color:#F1EDE4}
-:root[data-theme=dark] .lv-row.lv-now b{color:#F1EDE4}
-:root[data-theme=dark] .month-header{color:#D6CAB6;font-size:15px}
-:root[data-theme=dark] .lv-row .body-text{color:#CFC9BF}
-:root[data-theme=dark] .lv-row .body-text>strong:first-child{color:#F6F5EF}
-:root[data-theme=dark] :is(#composer-view,.answer-text){background:#000}
-:root[data-theme=dark] .answer-text{border:1px solid var(--line)}
-:root[data-theme=dark] :is(.modal-content,.luna-sheet,.lv-ins,.insights-calendar){border:1px solid var(--line)}
-:root[data-theme=dark] .lv-tabs::before{background:#D6CAB6}
-:root[data-theme=dark] .lv-tabs [aria-pressed=true],:root[data-theme=dark] .lv-tabs [aria-pressed=true] b{color:#000}
 
 /* iPhone home-screen app: dvh stops short by the status bar height, vh covers the whole screen */
 @media (display-mode:standalone){
@@ -161,3 +136,19 @@ html,body{min-height:100vh}
 .view-screen{height:100vh}
 #composer-view,#splash-screen-overlay{bottom:auto;height:100vh}
 }
+
+/* same crescent as the PIN screen for unwritten days */
+:root{--crescent:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 20 20'%3E%3Cpath d='M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z'/%3E%3C/svg%3E")}
+.luna-day b,.luna-day.today:not(.on) b{position:relative;box-shadow:none}
+.luna-day:not(.on) b::before{content:"";position:absolute;inset:2px;background:#7A474A;-webkit-mask:var(--crescent) center/contain no-repeat;mask:var(--crescent) center/contain no-repeat}
+
+/* dark mode = light mode, except notes are read and written on black */
+:root[data-theme=dark] :is(#timeline-view,#composer-view){color-scheme:dark;--muslin:#000;--paper:#000;--ink:#F6F5EF;--soft:#B8AE9F;--line:#d6cab640;--wine:#D6CAB6;background:#000;color:#F6F5EF}
+:root[data-theme=dark] body[data-luna-view=timeline]::before,:root[data-theme=dark] body:has(#composer-view.visible)::before{background:#000}
+:root[data-theme=dark] :is(#timeline-view,#composer-view) :is(.lv-date,.timeline-top-bar button,.composer-header button,.luna-chip,.luna-tag,.luna-mood-btn[aria-checked=true]){color:#000;background:#D6CAB6}
+:root[data-theme=dark] .lv-date b{color:#000}
+:root[data-theme=dark] :is(#timeline-view,#composer-view) :is(.lv-now>.lv-date,#save-btn,.luna-chip[aria-pressed=true]){background:#452829;color:#F6F5EF}
+:root[data-theme=dark] .lv-now>.lv-date b{color:#F6F5EF}
+:root[data-theme=dark] .luna-mood-btn:not([aria-checked=true]){background:#000;box-shadow:inset 0 0 0 1px #d6cab640}
+:root[data-theme=dark] #composer-view .composer-toolbar{background:#000;color:#F6F5EF;border:1px solid #d6cab640}
+:root[data-theme=dark] #composer-view .answer-text{border:1px solid var(--line)}
