@@ -154,3 +154,10 @@ a[href^=http]{direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}
 :root[data-theme=dark] :is(.modal-content,.luna-sheet,.lv-ins,.insights-calendar){border:1px solid var(--line)}
 :root[data-theme=dark] .lv-tabs::before{background:#D6CAB6}
 :root[data-theme=dark] .lv-tabs [aria-pressed=true],:root[data-theme=dark] .lv-tabs [aria-pressed=true] b{color:#000}
+
+/* iPhone home-screen app: dvh stops short by the status bar height, vh covers the whole screen */
+@media (display-mode:standalone){
+html,body{min-height:100vh}
+.view-screen{height:100vh}
+#composer-view,#splash-screen-overlay{bottom:auto;height:100vh}
+}
