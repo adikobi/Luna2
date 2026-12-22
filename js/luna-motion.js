@@ -134,15 +134,17 @@
     }
     function paintHome() {
         const today = $('.lv-today'), num = $('.luna-streak-num'), card = $('#lv-question');
-        if (today && num) {
-            let badge = $('em', today);
-            if (!badge) today.append(badge = document.createElement('em'));
-            badge.innerHTML = `<b>${num.textContent}</b>ימים ברצף`;
+        const streak = $('.luna-streak');
+        if (streak && num && !$('.lv-count', streak)) {
+            const n = +num.textContent, line = document.createElement('p');
+            line.className = 'lv-count';
+            line.textContent = n === 0 ? 'רצף חדש מתחיל היום' : n === 1 ? 'יום אחד ברצף' : `${n} ימים ברצף`;
+            streak.prepend(line);
         }
         const mems = [...document.querySelectorAll('.luna-memory-card')];
         let hint = $('.lv-past');
         if (today && mems.length && !hint) {
-            today.insertBefore(hint = document.createElement('button'), $('em', today));
+            today.append(hint = document.createElement('button'));
             hint.className = 'lv-past';
             hint.innerHTML = '<i data-lucide="history"></i>ביום הזה';
             hint.addEventListener('click', past);
