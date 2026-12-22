@@ -14,8 +14,8 @@
     let themeBtn;
     function setTheme(t) {
         document.documentElement.dataset.theme = t;
-        document.querySelectorAll('meta[name=theme-color]').forEach((m) => { m.content = t === 'dark' ? '#000000' : '#F6F5EF'; });
-        const cs = $('meta[name=color-scheme]'); if (cs) cs.content = t;
+        document.querySelectorAll('meta[name=theme-color]').forEach((m) => { m.content = '#F6F5EF'; });
+        const cs = $('meta[name=color-scheme]'); if (cs) cs.content = 'light';
         if (!themeBtn) return;
         themeBtn.innerHTML = `<i data-lucide="${t === 'dark' ? 'sun' : 'moon'}"></i>`;
         themeBtn.setAttribute('aria-label', t === 'dark' ? 'מצב בהיר' : 'מצב כהה');
