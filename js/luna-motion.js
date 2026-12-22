@@ -75,7 +75,6 @@
         ['back-to-journals-btn', 'back-to-journals-from-insights-btn', 'back-to-timeline-from-graph-btn'].forEach((id) => {
             document.getElementById(id).innerHTML = '<i data-lucide="chevron-right"></i>';
         });
-        $('.insights-title').textContent = 'תובנות';
         $('.graph-title').textContent = 'גרף משקל';
         icons();
 
@@ -87,7 +86,100 @@
             fab.classList.toggle('lv-compact', y > last && y > 80);
             last = y;
         }, { passive: true });
-        $('#fab').setAttribute('aria-label', 'רשומה חדשה');
+        $('#fab').setAttribute('aria-label', 'רגע חדש');
+        $('#fab').innerHTML = '<i data-lucide="feather"></i>';
+        icons();
+        daily(); insights();
+    }
+    /* question of the day = next question of the 365 diary */
+    const journals = () => (window.appData && window.appData.journals) || [];
+    const diary = () => journals().find((j) => j.type === 'questions_365');
+    const onShow = (el, fn) => new MutationObserver(() => { if (el.style.display === 'block') fn(); }).observe(el, { attributes: true, attributeFilter: ['style'] });
+    const onKids = (el, fn) => el && new MutationObserver(fn).observe(el, { childList: true });
+
+    function paintQuestion() {
+        const card = $('#luna-prompt-card'); if (!card) return;
+        const j = diary(), q = window.QUESTIONS_365;
+        const done = j && Object.values(j.entries || {}).some((e) => new Date(e.date).toDateString() === new Date().toDateString());
+        $('.luna-eyebrow', card).textContent = !j ? 'יומן 365' : done ? 'ענית היום ✓' : 'השאלה של היום';
+        $('.luna-prompt-text', card).textContent = !j ? 'שאלה אחת ביום, שנה שלמה.' : q ? q[((j.lastQuestionIndex ?? -1) + 1) % q.length] : 'השאלה הבאה מחכה ביומן';
+        $('[data-act=write]', card).lastChild.textContent = !j ? 'פתיחת יומן 365' : done ? 'לשאלה הבאה' : 'לענות';
+    }
+    // registered before luna-features, so it takes over the write button
+    document.addEventListener('click', (e) => {
+        if (e.target.closest('#luna-prompt-card [data-act=write]')) {
+            e.stopImmediatePropagation();
+            const j = diary();
+            if (j) { window.showTimelineView(j.id); $('#fab').click(); return; }
+            window.openNewJournalModal();
+            $('#new-journal-name-input').value = '365';
+            $('#new-journal-type-select').value = 'questions_365';
+            return;
+        }
+        const mem = e.target.closest('.luna-memory-card');
+        if (mem && !mem.classList.contains('lv-open')) {   // first tap unfolds, second opens
+            e.preventDefault(); e.stopPropagation();
+            mem.classList.add('lv-open'); mem.setAttribute('aria-expanded', 'true');
+        }
+    }, true);
+    function daily() {
+        const run = () => paintQuestion();
+        onKids($('#luna-home-extras'), run);
+        onKids($('#insights-widget-container'), () => queueMicrotask(run));
+        onShow($('#journals-list-view'), run);
+        run();
+    }
+
+    /* Insights: three fixed tabs and one chart, nothing reflows */
+    const METRICS = [['entries', 'Entries'], ['days', 'Days'], ['words', 'Words']];
+    let metric = 'entries', year = 'all', box;
+    function collect() {
+        const make = () => ({ entries: 0, words: 0, days: new Set() });
+        const total = make(), months = Array.from({ length: 12 }, make), years = new Set([new Date().getFullYear()]);
+        journals().forEach((j) => Object.values(j.entries || {}).forEach((e) => {
+            const d = new Date(e.date); if (isNaN(d)) return;
+            years.add(d.getFullYear());
+            if (year !== 'all' && d.getFullYear() !== year) return;
+            const words = String(e.text || '').replace(/<[^>]*>|&nbsp;/g, ' ').trim().split(/\s+/).filter(Boolean).length;
+            [total, months[d.getMonth()]].forEach((b) => { b.entries++; b.words += words; b.days.add(d.toDateString()); });
+        }));
+        return { total, months, years: [...years].sort((a, b) => b - a) };
+    }
+    const val = (b) => metric === 'days' ? b.days.size : b[metric];
+    function draw() {
+        if (!box) return;
+        const { total, months, years } = collect();
+        const values = months.map(val), max = Math.max(1, ...values), best = values.indexOf(Math.max(...values));
+        box.style.setProperty('--tab', METRICS.findIndex((m) => m[0] === metric));
+        METRICS.forEach(([k]) => {
+            const b = $(`[data-m=${k}]`, box);
+            b.setAttribute('aria-pressed', k === metric);
+            $('b', b).textContent = (k === 'days' ? total.days.size : total[k]).toLocaleString('en-US');
+        });
+        $('.lv-years', box).innerHTML = ['all', ...years].map((y) => `<button data-y="${y}" aria-pressed="${y === year}">${y === 'all' ? 'All time' : y}</button>`).join('');
+        $('.lv-best', box).textContent = values[best] ? `Strongest month: ${new Date(2026, best).toLocaleString('en-US', { month: 'long' })} (${values[best].toLocaleString('en-US')})` : 'Nothing written here yet';
+        box.querySelectorAll('.lv-bars i').forEach((bar, i) => {
+            bar.style.setProperty('--h', values[i] / max);
+            bar.classList.toggle('top', i === best && values[i] > 0);
+        });
+    }
+    function insights() {
+        const view = $('#insights-view');
+        box = document.createElement('section');
+        box.className = 'lv-ins'; box.dir = 'ltr';
+        box.innerHTML = `<div class="lv-tabs">${METRICS.map(([k, l]) => `<button data-m="${k}"><b></b>${l}</button>`).join('')}</div>
+            <div class="lv-years"></div><div class="lv-bars">${[...'JFMAMJJASOND'].map((m) => `<span><i></i>${m}</span>`).join('')}</div><p class="lv-best"></p>`;
+        $('.insights-main-stats').before(box);
+        box.addEventListener('click', (e) => {
+            const b = e.target.closest('button'); if (!b) return;
+            if (b.dataset.m) metric = b.dataset.m; else year = b.dataset.y === 'all' ? 'all' : +b.dataset.y;
+            draw();
+        });
+        onShow(view, () => {            // bars grow each time the screen opens
+            box.classList.add('lv-zero'); draw();
+            requestAnimationFrame(() => requestAnimationFrame(() => box.classList.remove('lv-zero')));
+        });
+        onKids($('#insights-widget-container'), () => { if (view.style.display === 'block') draw(); });
     }
     document.addEventListener('DOMContentLoaded', boot);
 })();
