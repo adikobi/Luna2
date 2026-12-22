@@ -97,25 +97,61 @@
     const onShow = (el, fn) => new MutationObserver(() => { if (el.style.display === 'block') fn(); }).observe(el, { attributes: true, attributeFilter: ['style'] });
     const onKids = (el, fn) => el && new MutationObserver(fn).observe(el, { childList: true });
 
-    function paintQuestion() {
-        const card = $('#luna-prompt-card'); if (!card) return;
-        const j = diary(), q = window.QUESTIONS_365;
-        const done = j && Object.values(j.entries || {}).some((e) => new Date(e.date).toDateString() === new Date().toDateString());
-        $('.luna-eyebrow', card).textContent = !j ? 'יומן 365' : done ? 'ענית היום ✓' : 'השאלה של היום';
-        $('.luna-prompt-text', card).textContent = !j ? 'שאלה אחת ביום, שנה שלמה.' : q ? q[((j.lastQuestionIndex ?? -1) + 1) % q.length] : 'השאלה הבאה מחכה ביומן';
-        $('[data-act=write]', card).lastChild.textContent = !j ? 'פתיחת יומן 365' : done ? 'לשאלה הבאה' : 'לענות';
+    const diary365 = () => diary() || journals().find((j) => j.type !== 'folder' && /365/.test(j.name));
+    let cache = {};
+    function question(j) {
+        if (j.type !== 'questions_365') return ($('#luna-prompt-card .luna-prompt-text') || {}).textContent || '';
+        const key = j.id + ':' + (j.lastQuestionIndex ?? -1), composer = $('#composer-view');
+        if (cache.key === key || composer.classList.contains('visible')) return cache.text || '';
+        // main.js keeps the 365 list private: let it build the entry off screen and read the question
+        const data = window.appData, prev = data.currentJournalId, push = history.pushState;
+        history.pushState = () => {};
+        try {
+            data.currentJournalId = j.id; $('#fab').click();
+            cache = { key, text: ($('#composer-view .question-text') || {}).textContent || '' };
+        } finally {
+            composer.classList.remove('visible'); composer.innerHTML = '';
+            history.pushState = push; data.currentJournalId = prev;
+        }
+        return cache.text;
     }
-    // registered before luna-features, so it takes over the write button
-    document.addEventListener('click', (e) => {
-        if (e.target.closest('#luna-prompt-card [data-act=write]')) {
-            e.stopImmediatePropagation();
-            const j = diary();
-            if (j) { window.showTimelineView(j.id); $('#fab').click(); return; }
+    function paintHome() {
+        const today = $('.lv-today'), num = $('.luna-streak-num'), card = $('#lv-question');
+        if (today && num) {
+            let badge = $('em', today);
+            if (!badge) today.append(badge = document.createElement('em'));
+            badge.innerHTML = `<b>${num.textContent}</b>ימים ברצף`;
+        }
+        document.querySelectorAll('.luna-memory-card').forEach((m) => {
+            if ($('.lv-stamp', m)) return;
+            const j = journals().find((x) => x.id === m.dataset.journalId), e = j && j.entries && j.entries[m.dataset.id];
+            if (e) m.insertAdjacentHTML('afterbegin', `<span class="lv-stamp">${new Date(e.date).getFullYear()}</span>`);
+        });
+        if (!card || !window.appData.currentUser) return;
+        card.hidden = !journals().length;
+        const j = diary365();
+        const done = j && Object.values(j.entries || {}).some((e) => new Date(e.date).toDateString() === new Date().toDateString());
+        $('p', card).textContent = j ? question(j) : 'שאלה אחת ביום, שנה שלמה.';
+        $('span', card).textContent = !j ? 'יצירת יומן 365' : done ? `${j.name}, נשמר היום ✓` : `נשמר ביומן ${j.name}`;
+    }
+    function answer() {
+        const j = diary365();
+        if (!j) {
             window.openNewJournalModal();
             $('#new-journal-name-input').value = '365';
             $('#new-journal-type-select').value = 'questions_365';
+            $('#create-new-journal-btn').click();
             return;
         }
+        const q = question(j);
+        window.showTimelineView(j.id); $('#fab').click();
+        if (j.type !== 'questions_365') {
+            $('#entry-textarea').innerHTML = '<div class="question-item"><div class="question-text"></div><div class="answer-text" contenteditable="true"></div></div><div><br></div>';
+            $('#entry-textarea .question-text').textContent = q;
+        }
+        const field = $('#entry-textarea .answer-text'); if (field) field.focus();
+    }
+    document.addEventListener('click', (e) => {
         const mem = e.target.closest('.luna-memory-card');
         if (mem && !mem.classList.contains('lv-open')) {   // first tap unfolds, second opens
             e.preventDefault(); e.stopPropagation();
@@ -123,10 +159,17 @@
         }
     }, true);
     function daily() {
-        const run = () => paintQuestion();
+        const card = document.createElement('button');
+        card.id = 'lv-question'; card.type = 'button'; card.hidden = true;
+        card.innerHTML = '<p></p><span></span><i data-lucide="feather"></i>';
+        card.addEventListener('click', answer);
+        $('#journals-list-view').append(card);
+        icons();
+        const run = () => queueMicrotask(paintHome);
         onKids($('#luna-home-extras'), run);
-        onKids($('#insights-widget-container'), () => queueMicrotask(run));
+        onKids($('#insights-widget-container'), run);
         onShow($('#journals-list-view'), run);
+        document.addEventListener('visibilitychange', run);
         run();
     }
 
