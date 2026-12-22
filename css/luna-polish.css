@@ -1,5 +1,5 @@
 /* Luna v2: themes, home, entry list, add button. Loads after style.css */
-:root[data-theme=dark]{color-scheme:dark;--muslin:#000;--paper:#171413;--sand:#2D2824;--sage:#3C4035;--wine:#D6CAB6;--ink:#F6F5EF;--soft:#AAAC9B;--line:#f6f5ef1f;--mood-1:#9c5c60;--mood-2:#b87d70;--mood-5:#848f70}
+:root[data-theme=dark]{color-scheme:dark;--muslin:#151112;--paper:#221C1D;--sand:#342B2C;--sage:#3B4036;--wine:#D6CAB6;--ink:#F3EFE6;--soft:#ACA598;--line:#f3efe61a;--mood-1:#9c5c60;--mood-2:#b87d70;--mood-5:#848f70}
 body::before{background:var(--muslin)}
 .chart-container{background:#452829}
 .modal-overlay,.luna-sheet-scrim{background:#000a}
@@ -46,3 +46,52 @@ body #fab{left:50%;translate:-50%;width:auto;min-width:58px;height:58px;padding:
 #fab::after{content:"רשומה חדשה";white-space:nowrap}
 body #fab.lv-compact{padding:0;gap:0}
 #fab.lv-compact::after{content:none}
+
+/* dark surfaces: deep maroon, moss and charcoal; no white blocks */
+:root[data-theme=dark] .journal-list-item-wrapper .journal-list-item{background:#221C1D;color:#F3EFE6;box-shadow:none}
+:root[data-theme=dark] .journal-list-item-wrapper:nth-child(5n+1) .journal-list-item{background:#452829}
+:root[data-theme=dark] .journal-list-item-wrapper:nth-child(4n+2) .journal-list-item{background:#333A2F}
+:root[data-theme=dark] .journal-list-item-wrapper .journal-list-item.folder{background:#151112;box-shadow:inset 0 0 0 1.5px #AAAC9B66}
+:root[data-theme=dark] :is(.journals-list-header,.composer-toolbar){background:#2C2425;color:#F3EFE6}
+
+/* only one add button: main.js leaves an inline display:block on the home one */
+body:not([data-luna-view=list]) #add-journal-fab{display:none!important}
+
+/* home: moon week, question, folded memory */
+#luna-home-extras{order:0;gap:0;margin:0 0 8px}
+.luna-card.luna-streak{background:none;border:0;padding:4px 8px 14px;gap:14px}
+.luna-streak-num{font-size:44px}
+.luna-streak-meta{flex:1}
+.luna-week{justify-content:space-between}
+.luna-day b,.luna-day.today:not(.on) b{width:24px;height:24px;background:none;box-shadow:inset -7px 3px 0 -1px var(--sage)}
+.luna-day.on b{background:var(--wine);box-shadow:0 0 10px -1px var(--sage)}
+.luna-day.today b{outline:1.5px solid var(--wine);outline-offset:3px}
+#luna-prompt-card{position:relative;z-index:2;background:#452829;color:#F6F5EF;border:0;border-radius:28px 28px 28px 8px;padding:22px}
+#luna-prompt-card .luna-eyebrow{color:#D6CAB6}
+#luna-prompt-card .luna-card-btn.primary{background:#F6F5EF;color:#452829;padding:11px 22px}
+#luna-prompt-card [data-act=shuffle]{display:none}
+.journal-card.luna-memory-card{margin:-18px 14px 0;padding:28px 18px 12px;border-radius:0 0 22px 22px;background:var(--sand);position:relative;z-index:1}
+.luna-memory-card .luna-eyebrow{display:flex;justify-content:space-between;margin:0}
+.luna-memory-card .luna-eyebrow::after{content:"⌄";font-size:18px;line-height:1}
+.luna-memory-card .body-text{display:block;max-height:0;opacity:0;overflow:hidden;transition:max-height .35s ease,opacity .25s,margin .35s}
+.luna-memory-card.lv-open .body-text{max-height:12em;opacity:1;margin-top:10px;font-size:19px}
+.luna-memory-card.lv-open .luna-eyebrow::after{content:"‹"}
+
+/* insights */
+.insights-main-stats{display:none}
+.lv-ins{padding:16px;margin-bottom:8px;border-radius:28px;background:var(--paper)}
+.lv-tabs{position:relative;display:grid;grid-template-columns:repeat(3,1fr);isolation:isolate}
+.lv-tabs::before{content:"";position:absolute;z-index:-1;inset:0 auto 0 0;width:33.333%;border-radius:18px;background:#452829;translate:calc(var(--tab,0)*100%);transition:translate .35s cubic-bezier(.32,.72,0,1)}
+.lv-tabs button{display:grid;padding:10px 0;font-size:13px;color:var(--soft)}
+.lv-tabs b{font-size:26px;color:var(--ink)}
+.lv-tabs [aria-pressed=true],.lv-tabs [aria-pressed=true] b{color:#F6F5EF}
+.lv-years{display:flex;gap:6px;overflow-x:auto;margin:14px 0}
+.lv-years button{flex:none;padding:5px 14px;border-radius:99px;font-size:13px}
+.lv-years [aria-pressed=true]{background:var(--sand)}
+.lv-bars{display:flex;gap:5px}
+.lv-bars span{flex:1;height:160px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;font-size:11px;color:var(--soft)}
+.lv-bars i{width:100%;height:calc(6px + var(--h,0)*130px);border-radius:99px;background:var(--sage);transition:height .6s cubic-bezier(.23,1,.32,1)}
+.lv-bars span:nth-child(n) i.top{background:var(--wine)}
+.lv-ins.lv-zero i{height:6px}
+.lv-best{margin-top:12px;font-size:13px;color:var(--soft)}
+@media (prefers-reduced-motion:reduce){.lv-ins *,.lv-tabs::before,.luna-memory-card .body-text{transition:none!important}}
