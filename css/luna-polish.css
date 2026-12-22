@@ -70,7 +70,7 @@ body:not([data-luna-view=list]) #add-journal-fab{display:none!important}
 #luna-home-extras{display:contents}
 #journals-list-view .lv-today,.luna-card.luna-streak,#lv-question{flex-shrink:0;margin:0 12px 10px}
 #journals-list-view .lv-today{order:-4;display:block;position:relative;margin:0;padding:22px 24px 16px;font-size:34px}
-.luna-card.luna-streak{order:-3;display:block;padding:16px 16px 18px;border-radius:28px;background:#1C1A1B;border:0;color:#F6F5EF}
+.luna-card.luna-streak{order:-3;display:block;padding:16px 16px 18px;border-radius:28px;background:#000;border:0;color:#F6F5EF;cursor:pointer}
 .luna-streak-num,.luna-streak-title,#luna-prompt-card{display:none!important}
 .lv-count{font-size:15px;font-weight:700;margin:0 4px 16px}
 .luna-week{justify-content:space-between}
@@ -114,8 +114,10 @@ a[href^=http]{direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}
 #splash-screen-overlay .splash-subtitle{margin-top:14px;font-size:19px;font-weight:400;color:#000;animation:lv-word .8s .35s cubic-bezier(.23,1,.32,1) both}
 @keyframes lv-moon{from{translate:-14% -14%}}
 @keyframes lv-word{from{opacity:0;translate:0 18px}}
-.pin-logo{width:56px;height:56px;border-radius:50%;background:var(--wine)}
+/* PIN: a clear, centred crescent */
+.pin-logo{width:72px;height:72px;margin:0 auto 8px;background:var(--wine);-webkit-mask:var(--crescent) center/contain no-repeat;mask:var(--crescent) center/contain no-repeat;--crescent:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 20 20'%3E%3Cpath d='M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z'/%3E%3C/svg%3E")}
 .pin-logo>*{display:none}
+:root[data-theme=dark] .luna-card.luna-streak{border:1px solid var(--line)}
 
 /* Insights title leads the screen */
 #insights-view .timeline-top-bar{position:static;flex-wrap:wrap;direction:rtl}
