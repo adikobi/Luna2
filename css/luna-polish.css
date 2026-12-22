@@ -70,14 +70,14 @@ body:not([data-luna-view=list]) #add-journal-fab{display:none!important}
 #luna-home-extras{display:contents}
 #journals-list-view .lv-today,.luna-card.luna-streak,#lv-question{flex-shrink:0;margin:0 12px 10px}
 #journals-list-view .lv-today{order:-4;display:block;position:relative;margin:0;padding:22px 24px 16px;font-size:34px}
-.luna-card.luna-streak{order:-3;display:block;padding:16px 16px 18px;border-radius:28px;background:var(--paper);border:1px solid var(--line)}
+.luna-card.luna-streak{order:-3;display:block;padding:16px 16px 18px;border-radius:28px;background:#1C1A1B;border:0;color:#F6F5EF}
 .luna-streak-num,.luna-streak-title,#luna-prompt-card{display:none!important}
 .lv-count{font-size:15px;font-weight:700;margin:0 4px 16px}
 .luna-week{justify-content:space-between}
-.luna-day{color:var(--soft);gap:8px}
-.luna-day b,.luna-day.today:not(.on) b{width:26px;height:26px;background:none;box-shadow:inset -8px 3px 0 -1px #452829}
-.luna-day.on b{background:#452829;box-shadow:none}
-.luna-day.today b{outline:1.5px solid #452829;outline-offset:3px}
+.luna-day{color:#D6CAB6;gap:8px}
+.luna-day b,.luna-day.today:not(.on) b{width:26px;height:26px;background:none;box-shadow:inset -8px 3px 0 -1px #7A474A}
+.luna-day.on b{background:#D6CAB6;box-shadow:none}
+.luna-day.today b{outline:2px solid #D6CAB6;outline-offset:3px}
 #lv-question{order:-2;display:grid;grid-template-columns:1fr auto;gap:4px 14px;align-items:center;padding:18px 20px;border-radius:24px;background:#D6CAB6;color:#000;text-align:right}
 #lv-question[hidden]{display:none}
 #lv-question p{font-size:20px;font-weight:500;line-height:1.35}
@@ -106,14 +106,16 @@ body:not([data-luna-view=list]) #add-journal-fab{display:none!important}
 .body-text,#entry-textarea,.question-text,.answer-text,.journal-name,#lv-question p,.lv-sheet span,.checklist-item label{overflow-wrap:anywhere;min-width:0;text-align:start}
 a[href^=http]{direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}
 
-/* splash: flat maroon, small crescent, wordmark */
-#splash-screen-overlay{background:#452829;color:#F6F5EF}
-#splash-screen-overlay .logo-container{width:34px;height:34px;border-radius:50%;box-shadow:inset -9px 4px 0 0 #D6CAB6;margin-bottom:18px}
+/* brand: a maroon moon on sand, heavy lowercase wordmark */
+#splash-screen-overlay{background:#D6CAB6;color:#000;overflow:hidden;justify-content:flex-end;align-items:flex-start;padding:0 30px calc(56px + var(--sb,0px))}
+#splash-screen-overlay .logo-container{position:absolute;top:-22vw;left:-28vw;width:128vw;height:128vw;border-radius:50%;background:#452829;animation:lv-moon 1.2s cubic-bezier(.23,1,.32,1) both}
 #splash-screen-overlay .logo-container>*{display:none}
-#splash-screen-overlay .splash-title{font-size:76px;font-weight:300;letter-spacing:-.02em;line-height:1}
-#splash-screen-overlay .splash-subtitle{position:absolute;bottom:calc(48px + var(--sb));font-size:14px;letter-spacing:.04em;color:#D6CAB6}
-#splash-screen-overlay>:not(#_){animation:lv-fade .7s ease-out both}
-@keyframes lv-fade{from{opacity:0}}
+#splash-screen-overlay .splash-title{direction:ltr;font-size:38vw;font-weight:800;letter-spacing:-.05em;line-height:.9;text-transform:lowercase;animation:lv-word .8s .2s cubic-bezier(.23,1,.32,1) both}
+#splash-screen-overlay .splash-subtitle{margin-top:14px;font-size:19px;font-weight:400;color:#000;animation:lv-word .8s .35s cubic-bezier(.23,1,.32,1) both}
+@keyframes lv-moon{from{translate:-14% -14%}}
+@keyframes lv-word{from{opacity:0;translate:0 18px}}
+.pin-logo{width:56px;height:56px;border-radius:50%;background:var(--wine)}
+.pin-logo>*{display:none}
 
 /* Insights title leads the screen */
 #insights-view .timeline-top-bar{position:static;flex-wrap:wrap;direction:rtl}
@@ -123,10 +125,6 @@ a[href^=http]{direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}
 
 /* dark: black page, one maroon object (the question), sand only as small accents */
 :root[data-theme=dark]{color-scheme:dark;--muslin:#000;--paper:#120E0E;--sand:#1E1818;--sage:#452829;--wine:#D6CAB6;--ink:#F1EDE4;--soft:#958D83;--line:#ffffff17;--mood-1:#6b3a3d;--mood-2:#8a605a;--mood-3:#8f8377;--mood-4:#D6CAB6;--mood-5:#F1EDE4}
-:root[data-theme=dark] .luna-card.luna-streak{background:none;border:0;padding-block:6px}
-:root[data-theme=dark] .luna-day b,:root[data-theme=dark] .luna-day.today:not(.on) b{box-shadow:inset -8px 3px 0 -1px #d6cab65c}
-:root[data-theme=dark] .luna-day.on b{background:#D6CAB6;box-shadow:none}
-:root[data-theme=dark] .luna-day.today b{outline-color:#D6CAB6}
 :root[data-theme=dark] #lv-question{background:#452829;color:#F1EDE4}
 :root[data-theme=dark] #lv-question svg{background:#D6CAB6;color:#000}
 
