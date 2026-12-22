@@ -1,0 +1,30 @@
+/* Luna shapes: one rule, three large curves and one tight corner (a moon drop).
+   Load after luna-polish.css. Shape only: colours, font and behaviour are unchanged. */
+:root{--tight:8px;--curve:36px}
+
+/* journal mosaic: the tight corner rotates, so neighbours interlock */
+.journal-list-item-wrapper:nth-child(n) .journal-list-item,.luna-skel{border-radius:var(--curve) var(--curve) var(--tight) var(--curve);padding:20px 22px}
+.journal-list-item-wrapper:nth-child(4n+3) .journal-list-item{border-radius:var(--curve) var(--curve) var(--curve) var(--tight)}
+.journal-list-item-wrapper:nth-child(4n) .journal-list-item{border-radius:var(--tight) var(--curve) var(--curve) var(--curve)}
+/* wide tiles: a leaf */
+.journal-list-item-wrapper:nth-child(5n+1) .journal-list-item{border-radius:52px var(--tight) 52px var(--tight);padding-inline:28px}
+
+/* home: streak and question mirror each other */
+.luna-card.luna-streak{border-radius:56px var(--tight) 28px 28px}
+#lv-question{border-radius:28px 28px var(--tight) 56px;padding-inline:24px}
+.insights-widget{border-radius:var(--tight) 28px}
+.lv-past{border-radius:18px 18px var(--tight) 18px}
+
+/* diary: date rail becomes a drop pointing at its entry */
+.lv-row>.lv-date{border-radius:26px var(--tight) 26px 26px}
+.lv-row .body-text img,.lv-row>.entry-image{border-radius:40px var(--tight)}
+
+/* primary actions */
+body #fab,#add-journal-fab{border-radius:29px 29px var(--tight) 29px}
+#composer-view #save-btn,#login-btn,#signup-btn{border-radius:24px 24px var(--tight) 24px!important}
+
+/* insights and sheets */
+.lv-ins{border-radius:52px var(--tight) 28px 28px}
+.insights-calendar{border-radius:28px 28px var(--tight) 52px}
+.modal-content,.luna-sheet{border-radius:56px var(--tight) 28px 28px}
+.answer-text{border-radius:var(--tight) 24px 24px 24px}
