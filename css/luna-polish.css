@@ -1,5 +1,5 @@
 /* Luna v2: themes, home, entry list, add button. Loads after style.css */
-:root[data-theme=dark]{color-scheme:dark;--muslin:#000;--paper:#171213;--sand:#2E2324;--sage:#7A5A58;--wine:#D6CAB6;--ink:#F6F5EF;--soft:#B5A99A;--line:#d6cab626;--mood-1:#6b3a3d;--mood-2:#9a6660;--mood-3:#8e7b6c;--mood-4:#D6CAB6;--mood-5:#F6F5EF}
+:root[data-theme=dark]{color-scheme:dark;--muslin:#000;--paper:#151413;--sand:#242220;--sage:#6F675E;--wine:#D6CAB6;--ink:#F6F5EF;--soft:#A8A29A;--line:#f6f5ef1a;--mood-1:#6b3a3d;--mood-2:#8f6a60;--mood-3:#6F675E;--mood-4:#D6CAB6;--mood-5:#F6F5EF}
 body::before{background:var(--muslin)}
 .chart-container{background:#452829}
 .modal-overlay,.luna-sheet-scrim{background:#000a}
@@ -80,7 +80,7 @@ body:not([data-luna-view=list]) #add-journal-fab{display:none!important}
 .luna-streak-num,.luna-streak-title,#luna-prompt-card{display:none!important}
 .luna-week{justify-content:space-between}
 .luna-day{color:#D6CAB6;gap:8px}
-.luna-day b,.luna-day.today:not(.on) b{width:26px;height:26px;background:none;box-shadow:inset -8px 3px 0 -1px #7A5A58}
+.luna-day b,.luna-day.today:not(.on) b{width:26px;height:26px;background:none;box-shadow:inset -8px 3px 0 -1px #6F675E}
 .luna-day.on b{background:#D6CAB6;box-shadow:0 0 12px #d6cab680}
 .luna-day.today b{outline:1.5px solid #D6CAB6;outline-offset:3px}
 :root[data-theme=dark] :is(.lv-today,.luna-card.luna-streak){background:#171213!important}
@@ -93,19 +93,40 @@ body:not([data-luna-view=list]) #add-journal-fab{display:none!important}
 #lv-question svg{width:52px;height:52px;padding:14px;border-radius:50%;background:#452829;color:#F6F5EF}
 :root[data-theme=dark] #lv-question svg{background:#D6CAB6;color:#000}
 
-.journal-card.luna-memory-card{order:-1;display:grid;grid-template-columns:auto 1fr auto;align-items:center;column-gap:14px;padding:10px 12px;border-radius:22px;background:var(--paper);border:1px solid var(--line)}
-.lv-stamp{padding:12px 8px;border-radius:12px;border:1.5px dashed var(--sage);font-size:14px;font-weight:800;rotate:4deg}
-.luna-memory-card .luna-eyebrow{margin:0;font-size:14px;color:var(--ink)}
-.luna-memory-card::after{content:"⌄";font-size:20px;grid-column:3;grid-row:1}
-.luna-memory-card .body-text{grid-column:1/-1;display:block;max-height:0;overflow:hidden;opacity:0;transition:max-height .35s,opacity .25s,margin .35s}
-.luna-memory-card.lv-open .body-text{max-height:12em;opacity:1;margin:14px 4px 6px;font-size:19px;font-weight:300}
-.luna-memory-card.lv-open::after{content:"‹"}
 
-/* dark tiles: black, sand, maroon, rosewood */
-:root[data-theme=dark] .journal-list-item-wrapper .journal-list-item{background:#171213;color:#F6F5EF;box-shadow:none}
-:root[data-theme=dark] .journal-list-item-wrapper:nth-child(5n+1) .journal-list-item{background:#D6CAB6;color:#000}
-:root[data-theme=dark] .journal-list-item-wrapper:nth-child(4n+2) .journal-list-item{background:#452829;color:#F6F5EF}
-:root[data-theme=dark] .journal-list-item-wrapper:nth-child(4n+3) .journal-list-item{background:#7A5A58;color:#F6F5EF}
-:root[data-theme=dark] .journal-list-item-wrapper .journal-list-item.folder{background:#000;color:#D6CAB6;box-shadow:inset 0 0 0 1.5px #d6cab680}
-:root[data-theme=dark] :is(.journals-list-header,.composer-toolbar){background:#2E2324;color:#F6F5EF}
+/* dark: black and graphite tiles, sand for icons, maroon only on the question */
+:root[data-theme=dark] .journal-list-item-wrapper .journal-list-item{background:#151413;color:#F6F5EF;box-shadow:inset 0 0 0 1px #f6f5ef14}
+:root[data-theme=dark] .journal-list-item .journal-icon{color:#D6CAB6}
+:root[data-theme=dark] .journal-list-item-wrapper .journal-list-item.folder{background:#000;box-shadow:inset 0 0 0 1.5px #d6cab655}
+:root[data-theme=dark] :is(.journals-list-header,.composer-toolbar){background:#242220;color:#F6F5EF}
+:root[data-theme=dark] :is(.lv-today,.luna-card.luna-streak){background:#151413!important}
 :root[data-theme=dark] #composer-view{background:#000}
+
+/* past day: a hint in the header, opens a sheet */
+.luna-memory-card{display:none!important}
+.lv-past{display:flex;align-items:center;gap:6px;margin-inline:auto 12px;padding:8px 12px;border-radius:99px;border:1px solid #d6cab666;font-size:12px;font-weight:500;letter-spacing:0;color:#D6CAB6}
+.lv-past svg{width:15px;height:15px}
+.lv-sheet h3{font-size:22px;margin-bottom:8px}
+.lv-sheet button{display:block;width:100%;padding:16px 4px;text-align:start;border-bottom:1px solid var(--line)}
+.lv-sheet b{display:block;font-size:30px;color:var(--wine)}
+.lv-sheet span{display:block;max-height:9em;overflow:hidden;font-size:18px;text-align:start}
+
+/* insights: tabs and years read from the right */
+.lv-tabs,.lv-years,.lv-best{direction:rtl}
+.lv-tabs::before{inset:0 0 0 auto;translate:calc(var(--tab,0)*-100%)}
+.lv-best{unicode-bidi:plaintext;text-align:right}
+:root[data-theme=dark] .lv-tabs::before{background:#D6CAB6}
+:root[data-theme=dark] .lv-tabs [aria-pressed=true],:root[data-theme=dark] .lv-tabs [aria-pressed=true] b{color:#000}
+
+/* text: wrap long words and links, keep URLs left-to-right inside Hebrew */
+.body-text,#entry-textarea,.question-text,.answer-text,.journal-name,#lv-question p,.lv-sheet span,.checklist-item label{overflow-wrap:anywhere;min-width:0;text-align:start}
+a[href^=http]{direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}
+
+/* splash: a crescent rising in a black sky */
+#splash-screen-overlay,:root[data-theme=dark] #splash-screen-overlay{background:radial-gradient(130% 55% at 50% 118%,#452829 0 55%,#0000 56%),radial-gradient(1.5px 1.5px at 18% 22%,#F6F5EF 50%,#0000),radial-gradient(1px 1px at 78% 14%,#F6F5EF 50%,#0000),radial-gradient(2px 2px at 84% 38%,#D6CAB6 50%,#0000),radial-gradient(1px 1px at 30% 62%,#D6CAB6 50%,#0000),#000;color:#F6F5EF}
+#splash-screen-overlay .logo-container{width:148px;height:148px;border-radius:50%;box-shadow:inset -34px 16px 0 0 #D6CAB6;rotate:-8deg;filter:drop-shadow(0 0 22px #d6cab655);animation:lv-rise 1.3s cubic-bezier(.23,1,.32,1) both}
+#splash-screen-overlay .logo-container>*{display:none}
+#splash-screen-overlay .splash-title{margin-top:36px;font-size:64px;font-weight:300;letter-spacing:.02em;animation:lv-in .8s .35s both}
+#splash-screen-overlay .splash-subtitle{font-size:16px;color:#D6CAB6;animation:lv-in .8s .6s both}
+@keyframes lv-rise{from{opacity:0;translate:0 40px;box-shadow:inset -3px 2px 0 0 #D6CAB6}}
+@keyframes lv-in{from{opacity:0;translate:0 10px}}
