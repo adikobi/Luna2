@@ -2,7 +2,7 @@
    Load after luna-polish.css. */
 
 /* home: today's question */
-#lv-question { border-radius: 16px 0 16px 0; }
+#lv-question { border-radius: 16px 8px 16px 8px; }
 
 /* diary: the date drop */
 .lv-row>.lv-date{border-radius:26px 8px 26px 26px}
