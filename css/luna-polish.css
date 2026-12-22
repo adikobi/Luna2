@@ -152,3 +152,10 @@ html,body{min-height:100vh}
 :root[data-theme=dark] .luna-mood-btn:not([aria-checked=true]){background:#000;box-shadow:inset 0 0 0 1px #d6cab640}
 :root[data-theme=dark] #composer-view .composer-toolbar{background:#000;color:#F6F5EF;border:1px solid #d6cab640}
 :root[data-theme=dark] #composer-view .answer-text{border:1px solid var(--line)}
+
+/* loading screens use the same crescent */
+#splash-screen-overlay .logo-container{position:absolute;top:18vh;left:19vw;width:62vw;height:62vw;max-width:300px;max-height:300px;border-radius:0;box-shadow:none;background:#452829;-webkit-mask:var(--crescent) center/contain no-repeat;mask:var(--crescent) center/contain no-repeat}
+.loader{border-radius:0;box-shadow:none;background:var(--wine);-webkit-mask:var(--crescent) center/contain no-repeat;mask:var(--crescent) center/contain no-repeat}
+
+/* dark notes: quieter back, search and tag buttons */
+:root[data-theme=dark] :is(#timeline-view,#composer-view) :is(.timeline-top-bar button,.composer-header button:not(#save-btn),.luna-chip:not([aria-pressed=true]),.luna-tag){background:#1C1516;color:#D6CAB6;box-shadow:inset 0 0 0 1px #d6cab633}
