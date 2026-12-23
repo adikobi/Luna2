@@ -3,28 +3,14 @@
     "users": {
       "$uid": {
         ".read": "auth != null && auth.uid == $uid",
-        ".write": "auth != null && auth.uid == $uid",
-        "journals": {
-          ".read": "auth != null && auth.uid == $uid",
-          ".write": "auth != null && auth.uid == $uid"
-        },
-        "journals_backup": {
-          ".read": "auth != null && auth.uid == $uid",
-          ".write": "auth != null && auth.uid == $uid"
-        },
-        "profile": {
-          ".read": "true",
-          ".write": "auth != null && auth.uid == $uid"
-        }
+        ".write": "auth != null && auth.uid == $uid"
       }
     },
-    "journals": {
-      ".read": "false",
-      ".write": "false"
-    },
-    "journals_backup": {
-      ".read": "false",
-      ".write": "false"
+    "usernames": {
+      "$name": {
+        ".read": true,
+        ".write": "auth != null && (!data.exists() || data.child('uid').val() == auth.uid) && newData.child('uid').val() == auth.uid"
+      }
     }
   }
 }

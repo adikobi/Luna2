@@ -647,13 +647,14 @@
         const today = $('.lv-today'), card = $('#lv-question');
         const mems = [...document.querySelectorAll('.luna-memory-card')];
         let hint = $('.lv-past');
-        if (today && mems.length && !hint) {
+        const any = mems.length || pool().length;
+        if (today && any && !hint) {
             today.append(hint = document.createElement('button'));
             hint.className = 'lv-past';
-            hint.innerHTML = '<i data-lucide="history"></i>ביום הזה';
             hint.addEventListener('click', past);
-            icons();
-        } else if (hint && !mems.length) hint.remove();
+        }
+        if (hint && !any) hint.remove();
+        else if (hint) { hint.innerHTML = `<i data-lucide="history"></i>${mems.length ? 'ביום הזה' : 'מהעבר'}`; icons(); }
         if (!card || !window.appData.currentUser) return;
         card.hidden = !journals().length;
         const j = diary365();
@@ -678,20 +679,32 @@
         }
         const field = $('#entry-textarea .answer-text'); if (field) field.focus();
     }
+    const plain = (html) => (new DOMParser().parseFromString(String(html || '').replace(/<(br|\/div|\/p)[^>]*>/gi, ' $&'), 'text/html').body.textContent || '').replace(/\s+/g, ' ').trim();
+    const pool = () => journals().filter((j) => !['graph', 'emotion', 'folder', 'template'].includes(j.type))
+        .flatMap((j) => Object.entries(j.entries || {}).map(([id, e]) => ({ id, journalId: j.id, name: j.name, date: new Date(e.date), text: plain(e.text) })))
+        .filter((e) => Date.now() - e.date > 7 * 864e5 && e.text);
     function past() {
+        const now = new Date(), all = pool();
+        let items = all.filter((e) => e.date.getDate() === now.getDate() && e.date.getMonth() === now.getMonth() && e.date.getFullYear() < now.getFullYear());
+        const today = items.length > 0;
+        if (!today) items = [all[Math.floor(Math.random() * all.length)]];
         const root = document.createElement('div');
         root.className = 'luna-sheet-root';
-        root.innerHTML = '<div class="luna-sheet-scrim"></div><div class="luna-sheet lv-sheet" role="dialog" aria-label="ביום הזה"><h3>ביום הזה</h3></div>';
+        root.innerHTML = `<div class="luna-sheet-scrim"></div><div class="luna-sheet lv-sheet" role="dialog"><h3>${today ? 'ביום הזה' : 'רגע מהעבר'}</h3></div>`;
         root.firstChild.addEventListener('click', () => root.remove());
-        document.querySelectorAll('.luna-memory-card').forEach((card) => {
-            const j = journals().find((x) => x.id === card.dataset.journalId), e = j && j.entries && j.entries[card.dataset.id];
-            if (!e) return;
+        items.sort((a, b) => b.date - a.date).forEach((e) => {
             const item = document.createElement('button');
-            item.innerHTML = '<b></b><span></span>';
-            item.firstChild.textContent = new Date(e.date).getFullYear();
-            item.lastChild.textContent = $('.body-text', card).textContent;
-            bidi(item.lastChild);
-            item.addEventListener('click', () => { root.remove(); card.click(); });
+            item.innerHTML = '<b></b><small></small><span dir="auto"></span>';
+            item.children[0].textContent = today ? e.date.getFullYear() : e.date.toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric' });
+            item.children[1].textContent = e.name;
+            item.children[2].textContent = e.text;
+            item.addEventListener('click', () => {
+                root.remove();
+                const card = document.createElement('div'); // main.js opens any .journal-card
+                card.className = 'journal-card'; card.hidden = true;
+                card.dataset.id = e.id; card.dataset.journalId = e.journalId;
+                document.body.append(card); card.click(); card.remove();
+            });
             root.lastChild.append(item);
         });
         document.body.append(root);
@@ -699,7 +712,7 @@
     function daily() {
         const card = document.createElement('div');
         card.id = 'lv-question'; card.tabIndex = 0; card.setAttribute('role', 'button'); card.hidden = true;
-        card.innerHTML = '<p></p><span></span><i data-lucide="feather"></i><button type="button" class="lv-swap" aria-label="שאלה אחרת"><i data-lucide="shuffle"></i></button>';
+        card.innerHTML = '<p></p><span></span><button type="button" class="lv-swap" aria-label="שאלה אחרת"><i data-lucide="shuffle"></i></button>';
         card.addEventListener('click', (e) => {
             if (!e.target.closest('.lv-swap')) return answer();
             window.lunaSwapQuestion();
@@ -778,31 +791,12 @@
     document.addEventListener('DOMContentLoaded', boot);
 })();
 
-/* Flashback of the week + long press on a tile writes a new entry */
+/* Past answer + long press on a tile writes a new entry */
 (function () {
     'use strict';
     const $ = (s, r = document) => r.querySelector(s);
     const journals = () => (window.appData && window.appData.journals) || [];
     const plain = (html) => (new DOMParser().parseFromString(String(html || '').replace(/<(br|\/div|\/p)[^>]*>/gi, ' $&'), 'text/html').body.textContent || '').replace(/\s+/g, ' ').trim();
-
-    /* one older entry, the same all week */
-    function flashback() {
-        const card = $('#lv-flash');
-        const pool = journals().filter((j) => !['graph', 'emotion', 'folder', 'template'].includes(j.type))
-            .flatMap((j) => Object.entries(j.entries || {}).map(([id, e]) => ({ id, j, date: new Date(e.date), text: plain(e.text) })))
-            .filter((e) => Date.now() - e.date > 30 * 864e5 && e.text.length > 20)
-            .sort((a, b) => a.date - b.date);
-        card.hidden = !pool.length;
-        if (!pool.length) return;
-        const week = Math.floor((Date.now() / 864e5 + 4) / 7);
-        const e = pool[(Math.imul(week, 2654435761) >>> 0) % pool.length];
-        const months = Math.max(1, Math.round((Date.now() - e.date) / 2629e6));
-        const ago = months < 12 ? (months === 1 ? 'לפני חודש' : `לפני ${months} חודשים`) : e.date.toLocaleDateString('he-IL', { month: 'long', year: 'numeric' });
-        card.dataset.id = e.id;               // main.js opens any .journal-card
-        card.dataset.journalId = e.j.id;
-        $('small', card).textContent = `${ago}, ב${e.j.name}`;
-        $('p', card).textContent = e.text.slice(0, 220);
-    }
 
     /* after answering: reveal what you wrote last time to the same question */
     window.lunaThen = (question) => {
@@ -823,13 +817,6 @@
     };
 
     document.addEventListener('DOMContentLoaded', () => {
-        const card = document.createElement('article');
-        card.id = 'lv-flash'; card.className = 'journal-card'; card.hidden = true; card.tabIndex = 0;
-        card.innerHTML = '<small></small><p dir="auto"></p>';
-        card.addEventListener('keydown', (e) => { if (e.key === 'Enter') card.click(); });
-        $('#journals-list-view').append(card);
-        new MutationObserver(flashback).observe($('#insights-widget-container'), { childList: true });
-
         const grid = $('#journals-list-container');
         let timer, start, held = false;
         const cancel = () => clearTimeout(timer);
@@ -841,10 +828,10 @@
             timer = setTimeout(() => {
                 const j = journals().find((x) => x.id === tile.dataset.id);
                 if (!j || j.type === 'emotion') return;
-                held = true;
                 if (navigator.vibrate) navigator.vibrate(10);
                 window.showTimelineView(j.id);
                 $('#fab').click();
+                held = true; // only now, so the click above isn't swallowed
             }, 450);
         });
         grid.addEventListener('pointermove', (e) => { if (start && Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) > 10) cancel(); });
@@ -855,4 +842,37 @@
         document.addEventListener('keydown', () => { held = false; }, true);
         document.addEventListener('pointerdown', () => { held = false; }, true);
     });
+})();
+
+/* Vanishing page: never stored unless you undo and choose to keep it */
+(function () {
+    'use strict';
+    document.addEventListener('DOMContentLoaded', () => document.getElementById('fade-btn').addEventListener('click', () => {
+        const root = document.createElement('div');
+        root.className = 'lv-fade';
+        root.innerHTML = `<button type="button" data-a="close">סגירה</button>
+            <textarea dir="auto" placeholder="מה מכביד עליך? זה לא יישמר." autocomplete="off"></textarea>
+            <div><button type="button" data-a="release">לשחרר</button><button type="button" data-a="undo" hidden>החזרה</button><button type="button" data-a="keep" hidden>לשמור ביומן</button></div>`;
+        document.body.append(root);
+        const area = root.querySelector('textarea');
+        const btn = (a) => root.querySelector(`[data-a=${a}]`);
+        let timer;
+        area.focus();
+        root.addEventListener('click', (e) => {
+            const a = e.target.closest('button')?.dataset.a;
+            if (a === 'close') { clearTimeout(timer); root.remove(); }
+            if (a === 'release' && area.value.trim()) {
+                area.blur(); area.readOnly = true; root.classList.add('gone');
+                btn('release').hidden = btn('keep').hidden = true;
+                btn('undo').hidden = false;
+                timer = setTimeout(() => root.remove(), 8000);
+            }
+            if (a === 'undo') {
+                clearTimeout(timer); root.classList.remove('gone'); area.readOnly = false;
+                btn('undo').hidden = true;
+                btn('release').hidden = btn('keep').hidden = false;
+            }
+            if (a === 'keep') { window.lunaKeep(area.value.trim()); root.remove(); }
+        });
+    }));
 })();

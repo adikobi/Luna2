@@ -804,7 +804,6 @@ document.addEventListener('DOMContentLoaded', () => {
         };
         svg.onpointerdown = (e) => { svg.setPointerCapture(e.pointerId); scrub(e); };
         svg.onpointermove = (e) => { if (svg.hasPointerCapture(e.pointerId)) scrub(e); };
-        svg.onpointerup = svg.onpointercancel = () => show(last, false);
         show(last, false);
     }
 
@@ -2346,6 +2345,8 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
+    const nameKey = (name) => encodeURIComponent(name).replace(/\./g, '%2E');
+
     // --- PIN Pad Logic ---
     function setupPinPad(viewId, inputId, submitBtnId) {
         const view = document.getElementById(viewId);
@@ -2493,16 +2494,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 auth.signInWithEmailAndPassword(emailOrUsername, password)
                     .catch((error) => alert(error.message));
             } else {
-                database.ref('users').orderByChild('profile/username').equalTo(emailOrUsername).once('value', snapshot => {
-                    if (snapshot.exists()) {
-                        const uid = Object.keys(snapshot.val())[0];
-                        const email = snapshot.val()[uid].profile.email;
-                        auth.signInWithEmailAndPassword(email, password)
-                            .catch((error) => alert(error.message));
-                    } else {
-                        alert("User not found.");
-                    }
-                });
+                database.ref(`usernames/${nameKey(emailOrUsername)}`).once('value')
+                    .then((snap) => snap.exists()
+                        ? auth.signInWithEmailAndPassword(snap.val().email, password)
+                        : alert('שם המשתמש לא נמצא. יש להתחבר פעם אחת עם אימייל.'))
+                    .catch((error) => alert(error.message));
             }
         } catch (error) {
             alert(`An unexpected error occurred: ${error.message}`);
@@ -2564,6 +2560,50 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     pinSubmitBtn.addEventListener('click', verifyPin);
+
+    const faceBtn = document.getElementById('face-btn');
+    const faceToggle = document.getElementById('face-toggle-btn');
+    const faceKey = () => `luna_faceid_${appData.currentUser?.uid}`;
+    const random = () => crypto.getRandomValues(new Uint8Array(32));
+    const paintFace = () => {
+        const on = !!localStorage.getItem(faceKey());
+        faceBtn.hidden = !on;
+        faceToggle.setAttribute('aria-label', on ? 'ביטול Face ID' : 'הפעלת Face ID');
+    };
+    new MutationObserver(paintFace).observe(pinView, { attributes: true, attributeFilter: ['style'] });
+    new MutationObserver(paintFace).observe(journalsListView, { attributes: true, attributeFilter: ['style'] });
+
+    faceToggle.addEventListener('click', async () => {
+        if (localStorage.getItem(faceKey())) {
+            localStorage.removeItem(faceKey());
+            showToast('Face ID בוטל');
+            return paintFace();
+        }
+        try {
+            const user = appData.currentUser;
+            const credential = await navigator.credentials.create({ publicKey: {
+                challenge: random(),
+                rp: { name: 'Luna' },
+                user: { id: new TextEncoder().encode(user.uid), name: user.email, displayName: 'Luna' },
+                pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+                authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' }
+            } });
+            localStorage.setItem(faceKey(), btoa(String.fromCharCode(...new Uint8Array(credential.rawId))));
+            showToast('Face ID הופעל');
+            paintFace();
+        } catch (e) {
+            showToast('לא ניתן להפעיל Face ID');
+        }
+    });
+
+    faceBtn.addEventListener('click', async () => {
+        try {
+            const id = Uint8Array.from(atob(localStorage.getItem(faceKey())), c => c.charCodeAt(0));
+            await navigator.credentials.get({ publicKey: { challenge: random(), allowCredentials: [{ type: 'public-key', id }], userVerification: 'required' } });
+            showLoadingIndicator();
+            initializeData(appData.currentUser);
+        } catch (e) { /* cancelled: the PIN pad is still there */ }
+    });
     document.getElementById('pin-input').addEventListener('keydown', (e) => {
         if (e.key === 'Enter') verifyPin();
     });
@@ -2627,6 +2667,11 @@ document.addEventListener('DOMContentLoaded', () => {
         journalsRef = database.ref(`users/${user.uid}/journals`);
 
         hideAllViews();
+
+        // register the username so it can be used to sign in next time
+        database.ref(`users/${user.uid}/profile/username`).once('value').then((snap) => {
+            if (snap.exists()) return database.ref(`usernames/${nameKey(snap.val())}`).set({ uid: user.uid, email: user.email });
+        }).catch(() => { /* name taken by another account */ });
 
         let isFirstLoad = true;
         journalsRef.off();
@@ -2753,4 +2798,12 @@ document.addEventListener('DOMContentLoaded', () => {
     window.showTimelineView = showTimelineView;
     window.appData = appData;
     window.openNewJournalModal = openNewJournalModal;
+    window.lunaKeep = (text) => {
+        const journal = appData.journals.find(j => j.name === 'מחשבות') || appData.journals.find(j => !j.type || j.type === 'default');
+        if (!journal) return showToast('אין יומן רגיל לשמירה');
+        const box = document.createElement('div');
+        text.split('\n').forEach(line => { const d = box.appendChild(document.createElement('div')); d.textContent = line; if (!line) d.innerHTML = '<br>'; });
+        journalsRef.child(journal.id).child('entries').push({ date: new Date().toISOString(), text: box.innerHTML })
+            .then(() => showToast(`נשמר ב${journal.name}`));
+    };
 });
