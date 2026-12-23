@@ -772,3 +772,80 @@
     }
     document.addEventListener('DOMContentLoaded', boot);
 })();
+
+/* Flashback of the week + long press on a journal tile */
+(function () {
+    'use strict';
+    const $ = (s, r = document) => r.querySelector(s);
+    const journals = () => (window.appData && window.appData.journals) || [];
+    const plain = (html) => (new DOMParser().parseFromString(String(html || '').replace(/<(br|\/div|\/p)[^>]*>/gi, ' $&'), 'text/html').body.textContent || '').replace(/\s+/g, ' ').trim();
+
+    /* one older entry, the same all week */
+    function flashback() {
+        const card = $('#lv-flash');
+        const pool = journals().filter((j) => !['graph', 'emotion', 'folder', 'template'].includes(j.type))
+            .flatMap((j) => Object.entries(j.entries || {}).map(([id, e]) => ({ id, j, date: new Date(e.date), text: plain(e.text) })))
+            .filter((e) => Date.now() - e.date > 30 * 864e5 && e.text.length > 20)
+            .sort((a, b) => a.date - b.date);
+        card.hidden = !pool.length;
+        if (!pool.length) return;
+        const week = Math.floor((Date.now() / 864e5 + 4) / 7);
+        const e = pool[(Math.imul(week, 2654435761) >>> 0) % pool.length];
+        const months = Math.max(1, Math.round((Date.now() - e.date) / 2629e6));
+        const ago = months < 12 ? (months === 1 ? 'לפני חודש' : `לפני ${months} חודשים`) : e.date.toLocaleDateString('he-IL', { month: 'long', year: 'numeric' });
+        card.dataset.id = e.id;               // main.js opens any .journal-card
+        card.dataset.journalId = e.j.id;
+        $('small', card).textContent = `${ago}, ב${e.j.name}`;
+        $('p', card).textContent = e.text.slice(0, 220);
+    }
+
+    function tileMenu(j) {
+        const root = document.createElement('div');
+        root.className = 'luna-sheet-root';
+        root.innerHTML = '<div class="luna-sheet-scrim"></div><div class="luna-sheet lv-sheet" role="dialog"><h3></h3></div>';
+        $('h3', root).textContent = j.name;
+        const add = (label, run) => {
+            const b = document.createElement('button');
+            b.type = 'button'; b.textContent = label;
+            b.onclick = () => { root.remove(); run(); };
+            root.lastChild.append(b);
+        };
+        if (j.type !== 'folder' && j.type !== 'emotion') add('רשומה חדשה', () => { window.showTimelineView(j.id); $('#fab').click(); });
+        add('שינוי שם ואייקון', () => window.lunaEditJournal(j.id));
+        root.firstChild.onclick = () => root.remove();
+        document.body.append(root);
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const card = document.createElement('article');
+        card.id = 'lv-flash'; card.className = 'journal-card'; card.hidden = true; card.tabIndex = 0;
+        card.innerHTML = '<small></small><p dir="auto"></p>';
+        card.addEventListener('keydown', (e) => { if (e.key === 'Enter') card.click(); });
+        $('#journals-list-view').append(card);
+        new MutationObserver(flashback).observe($('#insights-widget-container'), { childList: true });
+
+        const grid = $('#journals-list-container');
+        let timer, start, held = false;
+        const cancel = () => clearTimeout(timer);
+        grid.addEventListener('pointerdown', (e) => {
+            held = false;
+            const tile = e.target.closest('.journal-list-item');
+            if (!tile || $('#journals-list-view').classList.contains('edit-mode')) return;
+            start = e;
+            timer = setTimeout(() => {
+                const j = journals().find((x) => x.id === tile.dataset.id);
+                if (!j) return;
+                held = true;
+                if (navigator.vibrate) navigator.vibrate(10);
+                tileMenu(j);
+            }, 450);
+        });
+        grid.addEventListener('pointermove', (e) => { if (start && Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) > 10) cancel(); });
+        ['pointerup', 'pointercancel'].forEach((t) => grid.addEventListener(t, cancel));
+        grid.addEventListener('contextmenu', (e) => e.preventDefault());
+        // the click that ends a long press must not open the journal
+        document.addEventListener('click', (e) => { if (held) { held = false; e.stopPropagation(); e.preventDefault(); } }, true);
+        document.addEventListener('keydown', () => { held = false; }, true);
+        document.addEventListener('pointerdown', () => { held = false; }, true);
+    });
+})();

@@ -720,8 +720,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // --- Graph View Logic ---
-    let weightChart = null;
-
     function parseWeightData(journal) {
         if (!journal || !journal.entries) return [];
 
@@ -754,60 +752,52 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function renderWeightChart(data, range = '1m') {
-        const ctx = document.getElementById('weight-chart').getContext('2d');
+        const box = document.getElementById('weight-chart');
+        const months = { '1m': 1, '3m': 3, '6m': 6, '1y': 12 }[range];
+        const from = new Date(0);
+        if (months) { from.setTime(Date.now()); from.setMonth(from.getMonth() - months); }
+        // smoothed trend: daily noise matters less than direction
+        let avg;
+        const points = data.map(d => ({ ...d, t: (avg = avg === undefined ? d.y : avg + 0.25 * (d.y - avg)) })).filter(d => d.x >= from);
+        if (!points.length) { box.innerHTML = '<p class="lv-w-empty">אין שקילות בטווח הזה</p>'; return; }
 
-        const now = new Date();
-        let startDate = new Date();
+        const W = 340, H = 220, P = 12;
+        const ys = points.flatMap(p => [p.y, p.t]);
+        const min = Math.min(...ys) - 0.3, max = Math.max(...ys) + 0.3;
+        const t0 = +points[0].x, span = (+points[points.length - 1].x - t0) || 1;
+        const X = p => points.length === 1 ? W / 2 : P + (p.x - t0) / span * (W - 2 * P);
+        const Y = v => P + (max - v) / (max - min) * (H - 2 * P);
+        const line = points.map((p, i) => `${i ? 'L' : 'M'}${X(p).toFixed(1)} ${Y(p.t).toFixed(1)}`).join('');
+        const day = d => d.toLocaleDateString('he-IL', { day: 'numeric', month: 'short' });
+        const diff = points[points.length - 1].y - points[0].y;
+        const summary = points.length < 2 ? day(points[0].x) : `${Math.abs(diff) < 0.05 ? 'ללא שינוי' : `${diff > 0 ? 'עלייה' : 'ירידה'} של ${Math.abs(diff).toFixed(1)} ק״ג`} מאז ${day(points[0].x)}`;
 
-        switch (range) {
-            case '1m': startDate.setMonth(now.getMonth() - 1); break;
-            case '3m': startDate.setMonth(now.getMonth() - 3); break;
-            case '6m': startDate.setMonth(now.getMonth() - 6); break;
-            case '1y': startDate.setFullYear(now.getFullYear() - 1); break;
-            case 'all': startDate = new Date(0); break;
-        }
+        box.innerHTML = `<div class="lv-w-head"><b></b><span></span></div>
+            <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="גרף משקל">
+                <path class="area" d="${line}L${X(points[points.length - 1])} ${H}L${X(points[0])} ${H}Z"/>
+                ${points.map(p => `<circle cx="${X(p)}" cy="${Y(p.y)}" r="2.5"/>`).join('')}
+                <path class="trend" d="${line}"/>
+                <line y1="0" y2="${H}" hidden/><circle class="pick" r="6"/>
+            </svg>
+            <div class="lv-w-foot"><span>${day(points[0].x)}</span><span>${day(points[points.length - 1].x)}</span></div>`;
 
-        const filteredData = data.filter(d => d.x >= startDate);
-
-        if (weightChart) {
-            weightChart.data.labels = filteredData.map(d => d.x);
-            weightChart.data.datasets[0].data = filteredData;
-            weightChart.update();
-        } else {
-            weightChart = new Chart(ctx, {
-                type: 'line',
-                data: {
-                    datasets: [{
-                        label: 'Weight',
-                        data: filteredData,
-                        borderColor: 'rgba(211, 237, 231, 1)',
-                        backgroundColor: 'rgba(211, 237, 231, 0.2)',
-                        borderWidth: 2,
-                        tension: 0.1,
-                        fill: true
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: true,
-                    aspectRatio: 1,
-                    scales: {
-                        x: {
-                            type: 'time',
-                            time: { unit: 'day', displayFormats: { day: 'MMM d' }},
-                            ticks: { color: 'rgba(235, 235, 245, 0.6)' },
-                            grid: { color: 'rgba(255, 255, 255, 0.1)' }
-                        },
-                        y: {
-                            beginAtZero: false,
-                            ticks: { color: 'rgba(235, 235, 245, 0.6)', stepSize: 0.2 },
-                            grid: { color: 'rgba(255, 255, 255, 0.1)' }
-                        }
-                    },
-                    plugins: { legend: { display: false } }
-                }
-            });
-        }
+        const svg = box.querySelector('svg'), rule = svg.querySelector('line'), pick = svg.querySelector('.pick');
+        const show = (p, scrubbing) => {
+            box.querySelector('b').textContent = p.y.toFixed(1);
+            box.querySelector('.lv-w-head span').textContent = scrubbing ? day(p.x) : summary;
+            pick.setAttribute('cx', X(p)); pick.setAttribute('cy', Y(p.y));
+            rule.setAttribute('x1', X(p)); rule.setAttribute('x2', X(p));
+            rule.toggleAttribute('hidden', !scrubbing);
+        };
+        const last = points[points.length - 1];
+        const scrub = (e) => {
+            const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W;
+            show(points.reduce((a, b) => Math.abs(X(b) - x) < Math.abs(X(a) - x) ? b : a), true);
+        };
+        svg.onpointerdown = (e) => { svg.setPointerCapture(e.pointerId); scrub(e); };
+        svg.onpointermove = (e) => { if (svg.hasPointerCapture(e.pointerId)) scrub(e); };
+        svg.onpointerup = svg.onpointercancel = () => show(last, false);
+        show(last, false);
     }
 
     function showGraphView(pushState = true) {
@@ -2713,4 +2703,5 @@ document.addEventListener('DOMContentLoaded', () => {
     window.showTimelineView = showTimelineView;
     window.appData = appData;
     window.openNewJournalModal = openNewJournalModal;
+    window.lunaEditJournal = openEditJournalModal;
 });
