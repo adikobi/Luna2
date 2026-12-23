@@ -1,18 +1,14 @@
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
-
-    <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-    <link rel="apple-touch-icon" href="./icon-192.png" />
-    <meta name="theme-color" content="#070908" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-        
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#000000">
-    <meta name="color-scheme" content="dark">
+    <meta name="theme-color" content="#F6F5EF">
+    <meta name="color-scheme" content="light">
+    <meta name="mobile-web-app-capable" content="yes">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+    <link rel="apple-touch-icon" href="./icon-192.png">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Luna">
@@ -21,23 +17,16 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
     <link rel="preconnect" href="https://unpkg.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300..800&family=Bebas+Neue&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300..800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
-    <link rel="stylesheet" href="css/style.css?v=1728935093">
-    <!-- Luna polish layer: overrides + new features (loads after style.css) -->
-    <link rel="stylesheet" href="css/luna-polish.css?v=15">
+    <link rel="stylesheet" href="css/luna.css?v=7">
     <!-- Firebase SDKs (v9 Compat) -->
     <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
-    <!-- Chart.js via CDN -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.0/chart.umd.min.js"></script>
-    <!-- Chart.js Date Adapter (Bundled with a compatible date-fns) -->
-    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
-    <script src="js/main.js" defer></script>
-    <script src="js/luna-motion.js?v=5" defer></script>
-    <script src="js/luna-features.js?v=4" defer></script>
+    <script src="js/main.js?v=8" defer></script>
+    <script src="js/luna-ui.js?v=7" defer></script>
 </head>
 <body class="loading" ontouchstart="">
     <!-- Loading Spinner -->
@@ -114,14 +103,7 @@
 
     <!-- Splash Screen Overlay -->
     <div id="splash-screen-overlay">
-        <div class="logo-container pulsing-logo">
-            <i class="fas fa-moon moon-icon"></i>
-            <div class="stars">
-                <i class="fas fa-star star-1"></i>
-                <i class="fas fa-heart heart-star"></i>
-                <i class="fas fa-star star-2"></i>
-            </div>
-        </div>
+        <div class="logo-container pulsing-logo"></div>
         <h1 class="splash-title fade-in-text">Luna</h1>
         <p class="splash-subtitle fade-in-text delay-1">זיכרונות ורגעים</p>
     </div>
@@ -129,14 +111,7 @@
     <!-- PIN View -->
     <div id="pin-view" class="view-screen" style="display: none;">
         <div class="pin-header">
-            <div class="logo-container pin-logo pulsing-logo">
-                <i class="fas fa-moon moon-icon"></i>
-                <div class="stars">
-                    <i class="fas fa-star star-1"></i>
-                    <i class="fas fa-heart heart-star"></i>
-                    <i class="fas fa-star star-2"></i>
-                </div>
-            </div>
+            <div class="logo-container pin-logo pulsing-logo"></div>
             <h2 id="pin-greeting">ברוכים השבים</h2>
         </div>
         <div class="password-container">
@@ -163,29 +138,28 @@
             </div>
             <button id="pin-submit-btn" style="display: none;">כניסה</button> <!-- Hidden -->
         </div>
+        <button id="face-btn" type="button" class="text-btn" hidden>כניסה עם Face ID</button>
         <button id="logout-btn" class="text-btn">התנתק</button>
     </div>
 
     <!-- Journals List View (hidden by default) -->
     <div id="journals-list-view" class="view-screen" style="display: none;">
         <header class="journals-list-header">
-            <button id="lock-app-btn" aria-label="נעילה" class="header-action-btn">
-                <i data-lucide="lock"></i>
-            </button>
-            <button id="back-to-parent-folder-btn" aria-label="חזרה לתיקייה" class="header-action-btn" style="display: none;">
-                <i data-lucide="arrow-left"></i>
-            </button>
-            <h1 class="journals-list-title"></h1>
-            <button id="backup-btn" aria-label="גיבוי" class="header-action-btn">
-                <i data-lucide="save"></i>
-            </button>
-            <button id="show-all-entries-btn" aria-label="כל הרשומות" class="header-action-btn">
-                <i data-lucide="list"></i>
-            </button>
-            <button id="journals-list-edit-btn" aria-label="עריכה" class="header-action-btn">
-                <i data-lucide="pencil"></i>
-            </button>
+            <button id="lv-settings" type="button" class="header-action-btn" aria-label="הגדרות" aria-expanded="false"><i data-lucide="settings"></i></button>
+            <button id="show-all-entries-btn" type="button" class="header-action-btn" aria-label="כל הרשומות"><i data-lucide="list"></i></button>
+            <button id="fade-btn" type="button" class="header-action-btn" aria-label="דף שנעלם"><i data-lucide="wind"></i></button>
             <button id="journals-list-done-btn" class="header-action-btn" style="display: none;">סיום</button>
+            <button id="back-to-parent-folder-btn" type="button" class="header-action-btn" aria-label="חזרה לתיקייה" style="display: none;"><i data-lucide="arrow-right"></i></button>
+            <button id="add-journal-fab" type="button" aria-label="יומן חדש"><i data-lucide="plus"></i></button>
+            <div class="lv-menu" hidden>
+                <button id="journals-list-edit-btn" type="button" class="header-action-btn" aria-label="עריכת יומנים"><i data-lucide="pencil"></i></button>
+                <button id="theme-btn" type="button" class="header-action-btn" aria-label="מצב כהה"><i data-lucide="moon"></i></button>
+                <button id="face-toggle-btn" type="button" class="header-action-btn" aria-label="הפעלת Face ID"><i data-lucide="scan-face"></i></button>
+                <button id="export-btn" type="button" class="header-action-btn" aria-label="ייצוא לקובץ"><i data-lucide="download"></i></button>
+                <button id="restore-btn" type="button" class="header-action-btn" aria-label="שחזור מגיבוי"><i data-lucide="archive-restore"></i></button>
+                <button id="backup-btn" type="button" class="header-action-btn" aria-label="גיבוי"><i data-lucide="save"></i></button>
+                <button id="lock-app-btn" type="button" class="header-action-btn" aria-label="נעילה"><i data-lucide="lock"></i></button>
+            </div>
         </header>
         <div id="insights-widget-container">
             <!-- Insights widget will be dynamically inserted here -->
@@ -195,7 +169,6 @@
                 <!-- Dynamically populated -->
             </div>
         </main>
-        <button id="add-journal-fab" aria-label="יומן חדש"><i data-lucide="plus"></i></button>
     </div>
 
     <!-- Empty State for Journals List (hidden by default) -->
@@ -409,14 +382,14 @@
         </header>
         <main class="graph-content">
             <div class="chart-container">
-                <canvas id="weight-chart"></canvas>
+                <div id="weight-chart" dir="rtl"></div>
             </div>
             <div class="graph-filters">
-                <button class="filter-btn active" data-range="1m">1M</button>
-                <button class="filter-btn" data-range="3m">3M</button>
-                <button class="filter-btn" data-range="6m">6M</button>
-                <button class="filter-btn" data-range="1y">1Y</button>
-                <button class="filter-btn" data-range="all">All</button>
+                <button class="filter-btn active" data-range="1m">חודש</button>
+                <button class="filter-btn" data-range="3m">3 חודשים</button>
+                <button class="filter-btn" data-range="6m">חצי שנה</button>
+                <button class="filter-btn" data-range="1y">שנה</button>
+                <button class="filter-btn" data-range="all">הכל</button>
             </div>
         </main>
     </div>
