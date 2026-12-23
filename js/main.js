@@ -199,9 +199,17 @@ document.addEventListener('DOMContentLoaded', () => {
     // Question of the day: rotates by local date, answered or not
     function dailyQuestion() {
         const d = new Date();
-        return QUESTIONS_365[Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) % QUESTIONS_365.length];
+        const day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+        const [savedDay, offset] = (localStorage.getItem('luna_q_swap') || '').split(':').map(Number);
+        return QUESTIONS_365[(day + (savedDay === day ? offset : 0)) % QUESTIONS_365.length];
     }
     window.lunaDailyQuestion = dailyQuestion;
+    window.lunaSwapQuestion = () => {
+        const d = new Date();
+        const day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+        const [savedDay, offset] = (localStorage.getItem('luna_q_swap') || '').split(':').map(Number);
+        localStorage.setItem('luna_q_swap', `${day}:${(savedDay === day ? offset : 0) + 37}`);
+    };
 
     // --- Helper Functions ---
     function showToast(message) {
@@ -1083,6 +1091,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 const journalEntriesRef = journalsRef.child(appData.currentJournalId).child('entries');
 
                 if (isNewEntry) {
+                    const asked = textInput.querySelector('.question-text');
+                    if (asked && textInput.querySelector('.answer-text')?.textContent.trim()) window.lunaThen?.(asked.textContent.trim());
                     journalEntriesRef.push(entryData).then(() => {
                         dropDraft();
                         showToast('הרשומה נשמרה בהצלחה');
@@ -1936,7 +1946,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 const dataToBackup = snapshot.val();
                 if (dataToBackup) {
                     const backupRef = database.ref(`users/${appData.currentUser.uid}/journals_backup`);
-                    backupRef.set(dataToBackup)
+                    backupRef.once('value')
+                        .then(old => old.exists() && database.ref(`users/${appData.currentUser.uid}/journals_backup_prev`).set(old.val()))
+                        .then(() => backupRef.set(dataToBackup))
                         .then(() => {
                             showToast('הגיבוי נוצר בהצלחה!');
                         })
@@ -1949,6 +1961,44 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             });
         });
+    });
+
+    // Restore only adds what is missing: nothing existing is overwritten or deleted
+    document.getElementById('restore-btn').addEventListener('click', async () => {
+        const root = database.ref(`users/${appData.currentUser.uid}`);
+        if (!navigator.onLine) return showToast('צריך חיבור לאינטרנט כדי לשחזר');
+        try {
+            const [now, last, prev] = (await Promise.all(['journals', 'journals_backup', 'journals_backup_prev']
+                .map(k => root.child(k).once('value')))).map(s => s.val() || {});
+            const updates = {};
+            let journals = 0, entries = 0;
+            const isObject = v => v && typeof v === 'object';
+            const merge = (have, from, path) => Object.entries(from).forEach(([key, value]) => {
+                const to = `${path}${key}`;
+                if (have[key] === undefined) {
+                    updates[to] = value;
+                    have[key] = value;
+                    if (!path) { journals++; entries += Object.keys(value.entries || {}).length; }
+                    else if (path.endsWith('/entries/')) entries++;
+                } else if (isObject(have[key]) && isObject(value)) merge(have[key], value, `${to}/`);
+            });
+            // work on a copy, latest backup first
+            const have = JSON.parse(JSON.stringify(now));
+            merge(have, last, '');
+            merge(have, prev, '');
+            // drop paths already covered by a parent path
+            Object.keys(updates).forEach(p => {
+                if (Object.keys(updates).some(q => p.startsWith(`${q}/`))) delete updates[p];
+            });
+            if (!Object.keys(updates).length) return showToast('אין מה לשחזר: הכל כבר קיים');
+            showConfirmModal('שחזור מגיבוי', `יוחזרו ${journals} יומנים ו-${entries} רשומות שחסרים, כולל כאלה שמחקת בכוונה. שום דבר קיים לא ישתנה.`, () => {
+                root.child('journals').update(updates)
+                    .then(() => showToast('השחזור הושלם'))
+                    .catch(() => showToast('השחזור נכשל, לא בוצע שינוי'));
+            });
+        } catch (e) {
+            showToast('לא ניתן לקרוא את הגיבוי');
+        }
     });
 
     lockAppBtn.addEventListener('click', () => {
@@ -2703,5 +2753,4 @@ document.addEventListener('DOMContentLoaded', () => {
     window.showTimelineView = showTimelineView;
     window.appData = appData;
     window.openNewJournalModal = openNewJournalModal;
-    window.lunaEditJournal = openEditJournalModal;
 });

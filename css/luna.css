@@ -377,3 +377,19 @@ html,body{min-height:100vh}
 .luna-sheet{transition:translate .25s cubic-bezier(.32,.72,0,1)}
 @starting-style{.luna-sheet{translate:0 100%}}
 @media (prefers-reduced-motion:reduce){.journal-list-item:active,#lv-flash:active{transform:none!important}.luna-sheet{transition:none}}
+
+/* touch feedback: quick press, softer release */
+.header-action-btn,#add-journal-fab,.timeline-top-bar button,.composer-header button,.toolbar-btn,.lv-swap,.luna-mood-btn,.luna-chip,.lv-past,.luna-card.luna-streak,.insights-widget,.emotion-day-card,#lv-question,.modal-actions button{transition:transform .2s cubic-bezier(.23,1,.32,1),background-color .16s}
+.header-action-btn:active,#add-journal-fab:active,.timeline-top-bar button:active,.toolbar-btn:active,.lv-swap:active,.luna-mood-btn:active{transform:scale(.88);transition-duration:.1s}
+.composer-header button:active,.luna-chip:active,.lv-past:active,.emotion-day-card:active,.modal-actions button:active{transform:scale(.95);transition-duration:.1s}
+.luna-card.luna-streak:active,.insights-widget:active,#lv-question:active:not(:has(.lv-swap:active)){transform:scale(.98);transition-duration:.1s}
+.pin-key{transition:transform .2s cubic-bezier(.23,1,.32,1),background-color .2s}
+.pin-key.active,.pin-key:active{transform:scale(.9);transition-duration:.08s}
+.pin-dot{transition:background-color .15s,scale .2s cubic-bezier(.23,1,.32,1)}
+.pin-dot.filled{scale:1.2}
+#lv-question svg{grid-column:2}
+#lv-question .lv-swap{grid-column:2;grid-row:2;width:44px;height:36px;display:grid;place-items:center;border-radius:99px}
+#lv-question .lv-swap svg{width:20px;height:20px;padding:0;background:none;color:#452829}
+.lv-then small{font-size:13px}.lv-then h3{margin:4px 0 12px;font-size:18px}.lv-then p{font-size:20px;line-height:1.5;max-height:45dvh;overflow:auto;overflow-wrap:anywhere}
+.lv-then button{width:100%;margin-top:18px;padding:14px;border-radius:99px;background:#D6CAB6;color:#000;font-weight:700}
+@media (prefers-reduced-motion:reduce){button:active,.pin-key.active,.emotion-day-card:active,#lv-question:active,.luna-card.luna-streak:active,.insights-widget:active{transform:none!important}.pin-dot.filled{scale:1}}

@@ -697,10 +697,15 @@
         document.body.append(root);
     }
     function daily() {
-        const card = document.createElement('button');
-        card.id = 'lv-question'; card.type = 'button'; card.hidden = true;
-        card.innerHTML = '<p></p><span></span><i data-lucide="feather"></i>';
-        card.addEventListener('click', answer);
+        const card = document.createElement('div');
+        card.id = 'lv-question'; card.tabIndex = 0; card.setAttribute('role', 'button'); card.hidden = true;
+        card.innerHTML = '<p></p><span></span><i data-lucide="feather"></i><button type="button" class="lv-swap" aria-label="שאלה אחרת"><i data-lucide="shuffle"></i></button>';
+        card.addEventListener('click', (e) => {
+            if (!e.target.closest('.lv-swap')) return answer();
+            window.lunaSwapQuestion();
+            paintHome();
+        });
+        card.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === card) answer(); });
         $('#journals-list-view').append(card);
         icons();
         // the streak panel opens Insights (through the stats strip, which main.js already wires up)
@@ -773,7 +778,7 @@
     document.addEventListener('DOMContentLoaded', boot);
 })();
 
-/* Flashback of the week + long press on a journal tile */
+/* Flashback of the week + long press on a tile writes a new entry */
 (function () {
     'use strict';
     const $ = (s, r = document) => r.querySelector(s);
@@ -799,22 +804,23 @@
         $('p', card).textContent = e.text.slice(0, 220);
     }
 
-    function tileMenu(j) {
+    /* after answering: reveal what you wrote last time to the same question */
+    window.lunaThen = (question) => {
+        const old = journals().flatMap((j) => Object.values(j.entries || {})).map((e) => {
+            const doc = new DOMParser().parseFromString(e.text || '', 'text/html');
+            const q = doc.querySelector('.question-text'), a = doc.querySelector('.answer-text');
+            return q && a && q.textContent.trim() === question && a.textContent.trim() ? { date: new Date(e.date), answer: a.textContent.trim() } : null;
+        }).filter(Boolean).sort((a, b) => b.date - a.date)[0];
+        if (!old) return;
         const root = document.createElement('div');
         root.className = 'luna-sheet-root';
-        root.innerHTML = '<div class="luna-sheet-scrim"></div><div class="luna-sheet lv-sheet" role="dialog"><h3></h3></div>';
-        $('h3', root).textContent = j.name;
-        const add = (label, run) => {
-            const b = document.createElement('button');
-            b.type = 'button'; b.textContent = label;
-            b.onclick = () => { root.remove(); run(); };
-            root.lastChild.append(b);
-        };
-        if (j.type !== 'folder' && j.type !== 'emotion') add('רשומה חדשה', () => { window.showTimelineView(j.id); $('#fab').click(); });
-        add('שינוי שם ואייקון', () => window.lunaEditJournal(j.id));
-        root.firstChild.onclick = () => root.remove();
+        root.innerHTML = '<div class="luna-sheet-scrim"></div><div class="luna-sheet lv-then" role="dialog"><small></small><h3></h3><p dir="auto"></p><button type="button">סגירה</button></div>';
+        $('small', root).textContent = `ב-${old.date.toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric' })} ענית:`;
+        $('h3', root).textContent = question;
+        $('p', root).textContent = old.answer;
+        root.firstChild.onclick = $('button', root).onclick = () => root.remove();
         document.body.append(root);
-    }
+    };
 
     document.addEventListener('DOMContentLoaded', () => {
         const card = document.createElement('article');
@@ -830,14 +836,15 @@
         grid.addEventListener('pointerdown', (e) => {
             held = false;
             const tile = e.target.closest('.journal-list-item');
-            if (!tile || $('#journals-list-view').classList.contains('edit-mode')) return;
+            if (!tile || tile.classList.contains('folder') || $('#journals-list-view').classList.contains('edit-mode')) return;
             start = e;
             timer = setTimeout(() => {
                 const j = journals().find((x) => x.id === tile.dataset.id);
-                if (!j) return;
+                if (!j || j.type === 'emotion') return;
                 held = true;
                 if (navigator.vibrate) navigator.vibrate(10);
-                tileMenu(j);
+                window.showTimelineView(j.id);
+                $('#fab').click();
             }, 450);
         });
         grid.addEventListener('pointermove', (e) => { if (start && Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) > 10) cancel(); });
