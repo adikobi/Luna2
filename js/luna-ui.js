@@ -690,7 +690,7 @@
         const root = document.createElement('div');
         root.className = 'luna-sheet-root';
         root.innerHTML = `<div class="luna-sheet-scrim"></div><div class="luna-sheet lv-sheet" role="dialog"><h3>${today ? 'ביום הזה' : 'רגע מהעבר'}</h3></div>`;
-        root.firstChild.addEventListener('click', () => root.remove());
+        root.firstChild.addEventListener('click', () => window.lunaClose(root));
         items.sort((a, b) => b.date - a.date).forEach((e) => {
             const item = document.createElement('button');
             item.innerHTML = '<b></b><small></small><span dir="auto"></span>';
@@ -735,6 +735,11 @@
         document.addEventListener('visibilitychange', run);
         run();
     }
+
+    window.lunaClose = (root) => {
+        root.classList.add('closing');
+        setTimeout(() => root.remove(), 220);
+    };
 
     /* Insights: three fixed tabs and one chart, nothing reflows */
     const METRICS = [['entries', 'Entries'], ['days', 'Days'], ['words', 'Words']];
@@ -811,7 +816,7 @@
         $('small', root).textContent = `ב-${old.date.toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric' })} ענית:`;
         $('h3', root).textContent = question;
         $('p', root).textContent = old.answer;
-        root.firstChild.onclick = $('button', root).onclick = () => root.remove();
+        root.firstChild.onclick = $('button', root).onclick = () => window.lunaClose(root);
         document.body.append(root);
     };
 
@@ -843,66 +848,39 @@
     });
 })();
 
-/* Vanishing page: the whole sheet scatters and you're back home. Never stored unless you undo and keep it */
+/* Vanishing page: the sheet sets like a moon and you're back home. Never stored unless you undo and keep it */
 (function () {
     'use strict';
     const EASE = 'cubic-bezier(.23,1,.32,1)';
 
-    /* paint the sheet to a canvas, then let it blow away cell by cell */
-    function scatter(root, area, done) {
-        const W = root.clientWidth, H = root.clientHeight, k = Math.min(devicePixelRatio || 1, 2);
-        const sheet = document.createElement('canvas'), stage = document.createElement('canvas');
-        [sheet, stage].forEach((c) => { c.width = W * k; c.height = H * k; });
-        const s = sheet.getContext('2d'), g = stage.getContext('2d');
-        s.scale(k, k); g.scale(k, k);
-        s.fillStyle = '#000'; s.fillRect(0, 0, W, H);
+    const MOVE = 'cubic-bezier(.77,0,.175,1)';
+    const run = (el, frames, opts) => el.animate(frames, { fill: 'forwards', easing: EASE, ...opts }).finished;
 
-        const r = area.getBoundingClientRect(), rtl = /[\u0590-\u05FF]/.test(area.value), LH = 35.2;
-        s.font = '400 22px Heebo, sans-serif'; s.fillStyle = '#F6F5EF'; s.textBaseline = 'middle';
-        s.direction = rtl ? 'rtl' : 'ltr'; s.textAlign = 'start';
-        s.save(); s.beginPath(); s.rect(r.left, r.top, r.width, r.height); s.clip();
-        let y = r.top + LH / 2 - area.scrollTop;
-        const put = (t) => { s.fillText(t, rtl ? r.right : r.left, y); y += LH; };
-        area.value.split('\n').forEach((para) => {
-            let line = '';
-            para.split(' ').forEach((word) => {
-                const next = line ? `${line} ${word}` : word;
-                if (line && s.measureText(next).width > r.width) { put(line); line = word; } else line = next;
-            });
-            put(line);
-        });
-        s.restore();
+    /* the page gathers into a full moon, a shadow leaves a crescent, and the moon rises away */
+    async function moonset(root, area) {
+        const W = root.clientWidth, H = root.clientHeight, x = W / 2, y = H * .4, R = 72;
+        const top = area.getBoundingClientRect().top;
+        root.querySelectorAll('button').forEach((b) => run(b, { opacity: 0 }, { duration: 150 }));
+        run(area, { opacity: 0, transform: `translateY(${y - top - 40}px) scale(.55)`, filter: 'blur(6px)' }, { duration: 520, easing: MOVE });
+        await run(root, [
+            { clipPath: `circle(${Math.hypot(W, H)}px at ${x}px ${y}px)`, backgroundColor: '#000' },
+            { clipPath: `circle(${R}px at ${x}px ${y}px)`, backgroundColor: '#452829' }
+        ], { duration: 720, delay: 120, easing: MOVE });
 
-        stage.className = 'lv-dust';
-        document.body.append(stage);
+        const moon = document.createElement('div');
+        moon.className = 'lv-moonset';
+        moon.style.cssText = `left:${x - R}px;top:${y - R}px`;
+        moon.innerHTML = `<svg width="144" height="144" viewBox="0 0 144 144" aria-hidden="true">
+            <mask id="lv-shade"><rect width="144" height="144" fill="#fff"/><circle cx="102" cy="42" r="62" fill="#000"/></mask>
+            <circle cx="72" cy="72" r="72" fill="#452829" mask="url(#lv-shade)"/></svg>`;
+        const shade = moon.querySelector('mask circle');
+        shade.style.transform = 'translate(110px,-110px)';
+        document.body.append(moon);
         root.remove();
 
-        const N = 9, cells = [];
-        for (let cy = 0; cy < H; cy += N) for (let cx = 0; cx < W; cx += N) {
-            cells.push({ x: cx, y: cy, at: 350 + (cx / W * .45 + cy / H * .55) * 1100 + Math.random() * 250,
-                dx: -40 - Math.random() * 140, dy: -60 - Math.random() * 160 });
-        }
-        const t0 = performance.now();
-        (function frame(now) {
-            const t = now - t0, lift = 1 - Math.pow(1 - Math.min(1, t / 450), 3);
-            g.clearRect(0, 0, W, H);
-            g.save();   // the page first steps back, so home shows around its edges
-            g.translate(W / 2, H / 2); g.scale(1 - .08 * lift, 1 - .08 * lift); g.translate(-W / 2, -H / 2);
-            g.beginPath(); g.roundRect ? g.roundRect(0, 0, W, H, 36 * lift) : g.rect(0, 0, W, H);
-            if (t < 350) g.clip();
-            let alive = false;
-            for (const c of cells) {
-                const p = Math.max(0, (t - c.at) / 800);
-                if (p >= 1) continue;
-                alive = true;
-                const e = p * p, size = (N + .6) * (1 - p * .85);
-                g.globalAlpha = 1 - p;
-                g.drawImage(sheet, c.x * k, c.y * k, N * k, N * k,
-                    c.x + c.dx * e + Math.sin(p * 6 + c.y) * 6 * p, c.y + c.dy * e, size, size);
-            }
-            g.restore();
-            if (alive) requestAnimationFrame(frame); else { stage.remove(); done(); }
-        })(t0);
+        await run(shade, { transform: 'translate(0,0)' }, { duration: 520, easing: MOVE });
+        await run(moon, { transform: `translateY(${-y * .45}px) rotate(-18deg) scale(.7)`, opacity: 0 }, { duration: 620, delay: 120, easing: MOVE });
+        moon.remove();
     }
 
     function open(text = '') {
@@ -943,7 +921,7 @@
             return;
         }
         // wait a moment for the keyboard to close, so the sheet is full height
-        setTimeout(() => scatter(root, area, after), 280);
+        setTimeout(() => moonset(root, area).then(after), 280);
     }
 
     document.addEventListener('DOMContentLoaded', () => document.getElementById('fade-btn').addEventListener('click', () => open()));
