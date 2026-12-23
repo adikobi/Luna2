@@ -657,9 +657,8 @@
         if (!card || !window.appData.currentUser) return;
         card.hidden = !journals().length;
         const j = diary365();
-        const done = j && Object.values(j.entries || {}).some((e) => new Date(e.date).toDateString() === new Date().toDateString());
         $('p', card).textContent = j ? question() : 'שאלה אחת ביום, שנה שלמה.';
-        $('span', card).textContent = !j ? 'יצירת יומן 365' : done ? 'נענתה היום ✓' : '';
+        $('span', card).textContent = !j ? 'יצירת יומן 365' : '';
     }
     function answer() {
         const j = diary365();
@@ -684,29 +683,67 @@
         .filter((e) => Date.now() - e.date > 7 * 864e5 && e.text);
     function past() {
         const now = new Date(), all = pool();
-        let items = all.filter((e) => e.date.getDate() === now.getDate() && e.date.getMonth() === now.getMonth() && e.date.getFullYear() < now.getFullYear());
-        const today = items.length > 0;
-        if (!today) items = [all[Math.floor(Math.random() * all.length)]];
+        const onDay = all.filter((e) => e.date.getDate() === now.getDate() && e.date.getMonth() === now.getMonth() && e.date.getFullYear() < now.getFullYear())
+            .sort((a, b) => b.date - a.date);
         const root = document.createElement('div');
         root.className = 'luna-sheet-root';
-        root.innerHTML = `<div class="luna-sheet-scrim"></div><div class="luna-sheet lv-sheet" role="dialog"><h3>${today ? 'ביום הזה' : 'רגע מהעבר'}</h3></div>`;
+        root.innerHTML = `<div class="luna-sheet-scrim"></div><div class="luna-sheet lv-sheet" role="dialog" aria-modal="true">
+            <header><h3></h3><button type="button" class="lv-mix" aria-label="רגע אחר"><i data-lucide="shuffle"></i></button></header><div class="lv-moments" aria-live="polite"></div></div>`;
         root.firstChild.addEventListener('click', () => window.lunaClose(root));
-        items.sort((a, b) => b.date - a.date).forEach((e) => {
-            const item = document.createElement('button');
-            item.innerHTML = '<b></b><small></small><span dir="auto"></span>';
-            item.children[0].textContent = today ? e.date.getFullYear() : e.date.toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric' });
-            item.children[1].textContent = e.name;
-            item.children[2].textContent = e.text;
-            item.addEventListener('click', () => {
-                root.remove();
-                const card = document.createElement('div'); // main.js opens any .journal-card
-                card.className = 'journal-card'; card.hidden = true;
-                card.dataset.id = e.id; card.dataset.journalId = e.journalId;
-                document.body.append(card); card.click(); card.remove();
-            });
-            root.lastChild.append(item);
+        const list = $('.lv-moments', root), mix = $('.lv-mix', root);
+
+        const show = (items, today) => {
+            $('h3', root).textContent = today ? 'ביום הזה' : 'רגע מהעבר';
+            list.replaceChildren(...items.map((e) => {
+                const item = document.createElement('button');
+                item.type = 'button';
+                item.innerHTML = '<b></b><small></small><span dir="auto"></span>';
+                item.children[0].textContent = today ? e.date.getFullYear() : e.date.toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric' });
+                item.children[1].textContent = e.name;
+                item.children[2].textContent = e.text;
+                item.addEventListener('click', () => {
+                    root.remove();
+                    const card = document.createElement('div'); // main.js opens any .journal-card
+                    card.className = 'journal-card'; card.hidden = true;
+                    card.dataset.id = e.id; card.dataset.journalId = e.journalId;
+                    document.body.append(card); card.click(); card.remove();
+                });
+                return item;
+            }));
+        };
+
+        // a shuffled deck: every moment comes up once before any repeats
+        let deck = [], current = onDay.length ? null : all[Math.floor(Math.random() * all.length)];
+        const draw = () => {
+            if (!deck.length) {
+                deck = all.filter((e) => e !== current);
+                for (let i = deck.length - 1; i > 0; i--) {
+                    const k = Math.floor(Math.random() * (i + 1));
+                    [deck[i], deck[k]] = [deck[k], deck[i]];
+                }
+            }
+            return (current = deck.pop() || current);
+        };
+        let busy = false, turns = 0;
+        mix.addEventListener('click', async () => {
+            if (busy) return;
+            busy = true;
+            if (navigator.vibrate) navigator.vibrate(8);
+            const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (!still) {
+                $('svg', mix).animate({ rotate: [`${turns * 180}deg`, `${++turns * 180}deg`] }, { duration: 360, easing: 'cubic-bezier(.23,1,.32,1)', fill: 'forwards' });
+                await list.animate({ opacity: [1, 0], filter: ['blur(0px)', 'blur(4px)'] }, { duration: 130, easing: 'ease-out', fill: 'forwards' }).finished;
+            }
+            show([draw()], false);
+            list.getAnimations().forEach((a) => a.cancel());
+            if (!still) list.animate({ opacity: [0, 1], transform: ['translateY(10px)', 'none'] }, { duration: 260, easing: 'cubic-bezier(.23,1,.32,1)' });
+            busy = false;
         });
+
+        show(onDay.length ? onDay : [current], onDay.length > 0);
+        mix.hidden = all.length < 2 && !onDay.length;
         document.body.append(root);
+        icons();
     }
     function daily() {
         const card = document.createElement('div');
@@ -848,39 +885,48 @@
     });
 })();
 
-/* Vanishing page: the sheet sets like a moon and you're back home. Never stored unless you undo and keep it */
+/* Vanishing page: the words thin out into air and you're back home. Never stored unless you undo and keep it */
 (function () {
     'use strict';
     const EASE = 'cubic-bezier(.23,1,.32,1)';
 
-    const MOVE = 'cubic-bezier(.77,0,.175,1)';
-    const run = (el, frames, opts) => el.animate(frames, { fill: 'forwards', easing: EASE, ...opts }).finished;
+    /* the letters come loose one by one and thin out into air, then the dark lifts */
+    async function evaporate(root, area) {
+        const r = area.getBoundingClientRect();
+        const ghost = document.createElement('div');
+        ghost.className = 'lv-ghost';
+        ghost.dir = /[\u0590-\u05FF]/.test(area.value) ? 'rtl' : 'ltr';
+        ghost.setAttribute('aria-hidden', 'true');
+        ghost.style.cssText = `top:${r.top}px;left:${r.left}px;width:${r.width}px;height:${r.height}px`;
+        const byLetter = area.value.length <= 320;   // long pages drift word by word, to stay smooth
+        const bits = [];
+        area.value.split(/(\s+)/).forEach((part) => {
+            if (!part.trim()) return ghost.append(part);
+            const word = document.createElement('span');
+            word.className = 'lv-word';
+            (byLetter ? Array.from(part) : [part]).forEach((ch) => {
+                const bit = document.createElement('span');
+                bit.textContent = ch;
+                word.append(bit); bits.push(bit);
+            });
+            ghost.append(word);
+        });
+        root.append(ghost);
+        ghost.scrollTop = area.scrollTop;
+        area.style.visibility = 'hidden';
+        root.querySelectorAll('button').forEach((b) => b.animate({ opacity: [1, 0] }, { duration: 500, fill: 'forwards' }));
 
-    /* the page gathers into a full moon, a shadow leaves a crescent, and the moon rises away */
-    async function moonset(root, area) {
-        const W = root.clientWidth, H = root.clientHeight, x = W / 2, y = H * .4, R = 72;
-        const top = area.getBoundingClientRect().top;
-        root.querySelectorAll('button').forEach((b) => run(b, { opacity: 0 }, { duration: 150 }));
-        run(area, { opacity: 0, transform: `translateY(${y - top - 40}px) scale(.55)`, filter: 'blur(6px)' }, { duration: 520, easing: MOVE });
-        await run(root, [
-            { clipPath: `circle(${Math.hypot(W, H)}px at ${x}px ${y}px)`, backgroundColor: '#000' },
-            { clipPath: `circle(${R}px at ${x}px ${y}px)`, backgroundColor: '#452829' }
-        ], { duration: 720, delay: 120, easing: MOVE });
-
-        const moon = document.createElement('div');
-        moon.className = 'lv-moonset';
-        moon.style.cssText = `left:${x - R}px;top:${y - R}px`;
-        moon.innerHTML = `<svg width="144" height="144" viewBox="0 0 144 144" aria-hidden="true">
-            <mask id="lv-shade"><rect width="144" height="144" fill="#fff"/><circle cx="102" cy="42" r="62" fill="#000"/></mask>
-            <circle cx="72" cy="72" r="72" fill="#452829" mask="url(#lv-shade)"/></svg>`;
-        const shade = moon.querySelector('mask circle');
-        shade.style.transform = 'translate(110px,-110px)';
-        document.body.append(moon);
+        const rand = (a, b) => a + Math.random() * (b - a);
+        bits.forEach((bit) => {
+            const x = rand(-34, 10), y = rand(-70, -18), turn = rand(-14, 14);
+            bit.animate([
+                { opacity: 1, filter: 'blur(0px)', transform: 'none' },
+                { opacity: .55, filter: 'blur(1px)', transform: `translate(${x * .2}px,${y * .2}px) rotate(${turn * .3}deg)`, offset: .4 },
+                { opacity: 0, filter: 'blur(7px)', transform: `translate(${x}px,${y}px) rotate(${turn}deg)` }
+            ], { duration: rand(1900, 3000), delay: rand(150, 1900), easing: 'cubic-bezier(.45,.05,.55,.95)', fill: 'both' });
+        });
+        await root.animate({ opacity: [1, 0] }, { duration: 1500, delay: 3600, easing: 'ease-in-out', fill: 'forwards' }).finished;
         root.remove();
-
-        await run(shade, { transform: 'translate(0,0)' }, { duration: 520, easing: MOVE });
-        await run(moon, { transform: `translateY(${-y * .45}px) rotate(-18deg) scale(.7)`, opacity: 0 }, { duration: 620, delay: 120, easing: MOVE });
-        moon.remove();
     }
 
     function open(text = '') {
@@ -921,7 +967,7 @@
             return;
         }
         // wait a moment for the keyboard to close, so the sheet is full height
-        setTimeout(() => moonset(root, area).then(after), 280);
+        setTimeout(() => evaporate(root, area).then(after), 280);
     }
 
     document.addEventListener('DOMContentLoaded', () => document.getElementById('fade-btn').addEventListener('click', () => open()));
