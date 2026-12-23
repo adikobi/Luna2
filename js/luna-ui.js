@@ -672,7 +672,7 @@
         }
         const q = question();
         window.showTimelineView(j.id); $('#fab').click();
-        if (j.type !== 'questions_365') {
+        if (j.type !== 'questions_365' && !$('#entry-textarea .question-item')) {
             $('#entry-textarea').innerHTML = '<div class="question-item"><div class="question-text"></div><div class="answer-text" contenteditable="true"></div></div><div><br></div>';
             $('#entry-textarea .question-text').textContent = q;
         }

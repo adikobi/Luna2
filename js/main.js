@@ -1001,6 +1001,27 @@ document.addEventListener('DOMContentLoaded', () => {
             currentImageURL = null;
         }
 
+        // Draft: kept on this device until the entry is saved or discarded
+        const draftKey = `luna_draft_${appData.currentUser.uid}_${appData.currentJournalId}_${entry ? entry.id : 'new'}`;
+        const dropDraft = () => localStorage.removeItem(draftKey);
+        composerView.oninput = null;
+        if (isEditing) {
+            try {
+                const draft = JSON.parse(localStorage.getItem(draftKey));
+                if (draft) {
+                    titleInput.value = draft.title;
+                    textInput.innerHTML = draft.html;
+                    dateInput.value = draft.date;
+                    showToast('שוחזרה טיוטה שלא נשמרה');
+                }
+            } catch (e) { dropDraft(); }
+            composerView.oninput = () => {
+                try {
+                    localStorage.setItem(draftKey, JSON.stringify({ title: titleInput.value, html: textInput.innerHTML, date: dateInput.value }));
+                } catch (e) { /* storage full (large images) */ }
+            };
+        }
+
         document.getElementById('close-cancel-btn').addEventListener('click', () => {
             if (isEditing && initialEntryState) {
                 const currentState = {
@@ -1014,6 +1035,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     currentState.date !== initialEntryState.date;
                 if (hasChanged) {
                     showConfirmModal('שינויים לא נשמרו', 'האם את/ה בטוח/ה שברצונך לצאת ללא שמירה?', () => {
+                        dropDraft();
                         composerView.classList.remove('visible');
                         currentImageURL = null;
                     });
@@ -1072,10 +1094,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 if (isNewEntry) {
                     journalEntriesRef.push(entryData).then(() => {
+                        dropDraft();
                         showToast('הרשומה נשמרה בהצלחה');
                     });
                 } else {
                     journalEntriesRef.child(currentlyEditingEntryId).update(entryData).then(() => {
+                        dropDraft();
                         showToast('הרשומה עודכנה בהצלחה');
                     });
                 }
@@ -1278,12 +1302,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
             deleteBtn.addEventListener('click', () => {
                 if (isNewEntry) {
+                    dropDraft();
                     composerView.classList.remove('visible');
                     return;
                 }
                 showConfirmModal('מחיקת רשומה', 'האם את/ה בטוח/ה שברצונך למחוק את הרשומה?', () => {
                     if (currentlyEditingEntryId) {
                         journalsRef.child(appData.currentJournalId).child('entries').child(currentlyEditingEntryId).remove();
+                        dropDraft();
                         composerView.classList.remove('visible');
                     }
                 });
@@ -1822,7 +1848,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (appData.currentJournalId) {
             const journal = appData.journals.find(j => j.id === appData.currentJournalId);
             if (journal && journal.entries) {
-                allEntries = Object.keys(journal.entries).map(key => ({ id: key, ...journal.entries[key] }));
+                allEntries = Object.keys(journal.entries).map(key => ({ id: key, journalId: journal.id, ...journal.entries[key] }));
             }
         } else {
             showJournalName = true;
@@ -1835,7 +1861,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             });
         }
-        const filteredEntries = searchTerm.trim() === '' ? allEntries : allEntries.filter(entry => entry.text.toLowerCase().includes(searchTerm));
+        const filteredEntries = searchTerm.trim() === '' ? allEntries : allEntries.filter(entry => (new DOMParser().parseFromString(entry.text, 'text/html').body.textContent || '').toLowerCase().includes(searchTerm));
         filteredEntries.sort((a, b) => new Date(b.date) - new Date(a.date));
         renderJournalFeed(filteredEntries, showJournalName);
     });
@@ -1889,6 +1915,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
         allEntries.sort((a, b) => new Date(b.date) - new Date(a.date));
+        document.querySelector('.search-bar-container').classList.remove('visible');
         mainTitle.textContent = "Ask me what I learned from all those years...";
         renderJournalFeed(allEntries, true);
         hideAllViews();
@@ -1898,6 +1925,15 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     showAllEntriesBtn.addEventListener('click', showAllEntriesView);
+
+    // Search across all journals from the home screen
+    document.getElementById('home-search-btn').addEventListener('click', () => {
+        showAllEntriesView();
+        mainTitle.textContent = 'חיפוש';
+        searchInput.value = '';
+        document.querySelector('.search-bar-container').classList.add('visible');
+        searchInput.focus();
+    });
 
     backupBtn.addEventListener('click', () => {
         if (!appData.currentUser) {
@@ -1931,6 +1967,21 @@ document.addEventListener('DOMContentLoaded', () => {
         pinView.style.display = 'flex';
         document.getElementById('pin-input').value = '';
         document.getElementById('pin-input').focus();
+    });
+
+    // Export everything to a file the user keeps
+    document.getElementById('export-btn').addEventListener('click', async () => {
+        const name = `luna-${new Date().toISOString().slice(0, 10)}.json`;
+        const file = new File([JSON.stringify(appData.journals, null, 2)], name, { type: 'application/json' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            try { await navigator.share({ files: [file] }); } catch (e) { /* cancelled */ }
+            return;
+        }
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(file);
+        a.download = name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     });
 
     editJournalsBtn.addEventListener('click', () => {
@@ -2538,6 +2589,7 @@ document.addEventListener('DOMContentLoaded', () => {
         hideAllViews();
 
         let isFirstLoad = true;
+        journalsRef.off();
         journalsRef.on('value', (snapshot) => {
             const journalsData = snapshot.val();
             appData.journals = journalsData ? Object.keys(journalsData).map(key => ({ id: key, ...journalsData[key] })) : [];

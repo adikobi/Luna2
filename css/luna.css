@@ -338,7 +338,7 @@ html,body{min-height:100vh}
 .journals-list-header{position:fixed;z-index:900;left:50%;translate:-50%;bottom:calc(16px + var(--sb));display:flex;align-items:center;gap:14px;padding:9px 14px;border-radius:999px;background:#6e645a70;color:#F0E4D4;border:1px solid #fff6;box-shadow:0 10px 30px #0003,inset 0 1px 0 #fff5;-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6)}
 .journals-list-header>*{flex:none}
 .journals-list-header svg{width:25px;height:25px}
-#add-journal-fab{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;background:#452829;color:#F0E4D4;box-shadow:0 4px 12px #0004}
+#add-journal-fab{width:50px;height:50px;padding:0;border-radius:50%;display:grid!important;place-items:center;background:#452829;color:#F0E4D4;box-shadow:0 4px 12px #0004}
 .lv-menu{position:absolute;right:0;bottom:calc(100% + 10px);display:grid;min-width:180px;padding:6px;border-radius:24px;background:#FFFEFA;color:#000;border:1px solid #0000001a;box-shadow:0 12px 32px #0003;transform-origin:bottom right;transition:opacity .16s,scale .2s cubic-bezier(.23,1,.32,1)}
 @starting-style{.lv-menu{opacity:0;scale:.95}}
 .lv-menu .header-action-btn{display:flex!important;align-items:center;gap:12px;width:100%;padding:0 14px;border-radius:18px;font-weight:500;white-space:nowrap}
