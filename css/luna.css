@@ -394,7 +394,7 @@ html,body{min-height:100vh}
 .lv-fade{position:fixed;inset:0;z-index:3600;display:flex;flex-direction:column;gap:12px;padding:calc(12px + var(--st)) 20px calc(20px + var(--sb));background:#000;color:#F6F5EF}
 .lv-fade>button{align-self:flex-start;padding:10px 4px;color:#D6CAB6}
 .lv-fade textarea{flex:1;background:none;border:0;outline:0;resize:none;padding:0;font-size:22px;line-height:1.6;color:#F6F5EF;caret-color:#A35D62}
-.lv-fade div{display:flex;gap:8px}
+.lv-fade>div:not(.lv-ghost){display:flex;gap:8px}
 .lv-fade div button{flex:1;padding:16px;border-radius:99px;background:#452829;color:#F6F5EF;font-weight:700}
 
 /* top breathing room under the phone's status bar */
@@ -425,8 +425,9 @@ body:not([data-luna-view=timeline]) #fab{display:none!important}
 #journals-list-view.edit-mode>main::before{content:"גררו מהידית לשינוי הסדר"}
 
 /* vanishing page */
-.lv-moonset{position:fixed;z-index:3600;width:144px;height:144px;pointer-events:none}
-.lv-moonset svg{display:block;overflow:hidden}
+.lv-ghost{position:fixed;overflow:hidden;font-size:22px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;text-align:start}
+.lv-ghost .lv-word{display:inline-block}
+.lv-ghost .lv-word>span{display:inline-block}
 .lv-released{position:fixed;z-index:3700;left:50%;translate:-50%;bottom:calc(98px + var(--sb));display:flex;align-items:center;gap:14px;padding:6px 6px 6px 6px;padding-inline-start:20px;border-radius:99px;background:#000;color:#F6F5EF;white-space:nowrap;transition:opacity .3s,translate .3s cubic-bezier(.23,1,.32,1)}
 .lv-released button{padding:8px 16px;border-radius:99px;background:#452829;color:#F6F5EF;font-weight:700}
 @starting-style{.lv-released{opacity:0;translate:-50% 10px}}
@@ -460,3 +461,12 @@ body:not([data-luna-view=timeline]) #fab{display:none!important}
 .lv-bars span:nth-child(11) i{transition-delay:300ms}
 .lv-bars span:nth-child(12) i{transition-delay:330ms}
 @media (prefers-reduced-motion:reduce){.modal-content,.luna-sheet,.lv-menu{translate:none!important;scale:1!important}.lv-bars i{transition:none!important}}
+.composer-toolbar #delete-entry-btn{margin-inline-end:14px}
+
+/* a moment from the past: shuffle */
+.lv-sheet header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px}
+.lv-sheet header h3{margin:0}
+.lv-sheet header .lv-mix{display:grid;place-content:center;flex:none;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:#452829;color:#F6F5EF}
+.lv-sheet header .lv-mix[hidden]{display:none}
+.lv-mix svg{width:20px;height:20px}
+.lv-moments{min-height:11em}
