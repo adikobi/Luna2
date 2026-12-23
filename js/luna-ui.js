@@ -408,7 +408,7 @@
             if (w.querySelector('.luna-drag')) return;
             const h = document.createElement('button');
             h.className = 'luna-drag'; h.type = 'button'; h.setAttribute('aria-label', 'שינוי סדר');
-            h.innerHTML = '<i data-lucide="grip"></i>';
+            h.innerHTML = '<i data-lucide="grip-vertical"></i>';
             w.appendChild(h);
         });
         icons();
@@ -417,76 +417,75 @@
     function persistOrder(c) {
         try {
             const uid = window.appData.currentUser.uid, upd = {};
-            tiles(c).forEach((w, i) => { upd[`${tileId(w)}/order`] = i; });
+            tiles(c).forEach((w, i) => {
+                upd[`${tileId(w)}/order`] = i;
+                const item = journals().find((x) => x.id === tileId(w)); if (item) item.order = i;
+            });
             window.firebase.database().ref(`users/${uid}/journals`).update(upd);
         } catch (e) { toast('לא ניתן לשמור את הסדר'); }
     }
 
+    // Nothing moves in the DOM while dragging: neighbours slide aside, the order is committed on drop.
     function initReorder() {
         const c = $(LIST); if (!c) return;
+        const sc = $('#journals-list-view');
         let st = null;
 
         c.addEventListener('pointerdown', (e) => {
             const h = e.target.closest('.luna-drag'); if (!h || st) return;
             e.preventDefault();
-            const w = h.parentElement, sc = $('#journals-list-view'), r = w.getBoundingClientRect();
-            st = {
-                w, h, sc, id: e.pointerId, tx: 0, ty: 0, px: e.clientX, py: e.clientY, raf: 0,
-                gx: e.clientX - (r.left + r.width / 2), gy: e.clientY - (r.top + r.height / 2),
-                slots: tiles(c).map((t) => { const q = t.getBoundingClientRect(); return { x: q.left + q.width / 2, y: q.top + q.height / 2 + sc.scrollTop }; })
-            };
+            const w = h.parentElement, ws = tiles(c), from = ws.indexOf(w);
+            const tops = ws.map((t) => t.offsetTop), height = w.offsetHeight;
+            const step = ws.length > 1 ? tops[1] - tops[0] : height;
+            st = { w, ws, from, to: from, tops, step, id: e.pointerId, y0: e.clientY, y: e.clientY, s0: sc.scrollTop };
             c.classList.add('luna-sorting'); w.classList.add('luna-lifted');
             try { h.setPointerCapture(e.pointerId); } catch (_) { /* noop */ }
-            try { navigator.vibrate && navigator.vibrate(8); } catch (_) { /* noop */ }
+            if (navigator.vibrate) navigator.vibrate(12);
             loop();
         });
-        c.addEventListener('pointermove', (e) => { if (st && e.pointerId === st.id) { st.px = e.clientX; st.py = e.clientY; } });
+        c.addEventListener('pointermove', (e) => { if (st && e.pointerId === st.id) st.y = e.clientY; });
         const end = (e) => { if (st && e.pointerId === st.id) drop(); };
         c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
 
         function loop() {
             if (!st) return;
-            const { w, sc } = st, r = w.getBoundingClientRect();
-            // auto-scroll near the edges
-            const vr = sc.getBoundingClientRect(), edge = 70;
-            if (st.py < vr.top + edge) sc.scrollTop -= Math.ceil((vr.top + edge - st.py) / 5);
-            else if (st.py > vr.bottom - edge) sc.scrollTop += Math.ceil((st.py - (vr.bottom - edge)) / 5);
-            // follow the pointer: visual centre = pointer - grab offset; layout centre = rect centre - current translate
-            const lcx = r.left + r.width / 2 - st.tx, lcy = r.top + r.height / 2 - st.ty;
-            st.tx = st.px - st.gx - lcx; st.ty = st.py - st.gy - lcy;
-            w.style.translate = `${st.tx}px ${st.ty}px`;
-            // nearest slot decides the index
-            const X = st.px - st.gx, Y = st.py - st.gy + sc.scrollTop;
-            let best = 0, bd = Infinity;
-            st.slots.forEach((s, i) => { const d = (s.x - X) ** 2 + (s.y - Y) ** 2; if (d < bd) { bd = d; best = i; } });
-            const cur = tiles(c).indexOf(w);
-            if (best !== cur) {
-                const before = w.getBoundingClientRect();
-                const others = tiles(c).filter((t) => t !== w); c.insertBefore(w, others[best] || null);
-                const after = w.getBoundingClientRect();     // keep the lifted tile under the finger
-                st.tx += before.left - after.left; st.ty += before.top - after.top;
-                w.style.translate = `${st.tx}px ${st.ty}px`;
-            }
+            const { w, ws, from, tops, step } = st, vr = sc.getBoundingClientRect();
+            const up = vr.top + 90 - st.y, down = st.y - (vr.bottom - 140);   // bottom edge clears the dock
+            if (up > 0) sc.scrollTop -= Math.ceil(up / 6);
+            else if (down > 0) sc.scrollTop += Math.ceil(down / 6);
+            const last = tops.length - 1;
+            const dy = Math.max(tops[0] - tops[from], Math.min(tops[last] - tops[from], st.y - st.y0 + sc.scrollTop - st.s0));
+            w.style.translate = `0 ${dy}px`;
+            const to = Math.max(0, Math.min(last, from + Math.round(dy / step)));
+            if (to !== st.to) { st.to = to; if (navigator.vibrate) navigator.vibrate(5); }
+            ws.forEach((t, i) => {
+                if (t === w) return;
+                const shift = i > from && i <= to ? -step : i < from && i >= to ? step : 0;
+                t.style.translate = shift ? `0 ${shift}px` : '';
+            });
             st.raf = requestAnimationFrame(loop);
         }
 
         function drop() {
             cancelAnimationFrame(st.raf);
-            const { w } = st; st = null;
-            w.style.translate = ''; w.classList.remove('luna-lifted');
-            c.classList.remove('luna-sorting');
-            persistOrder(c);
+            const { w, ws, from, to } = st; st = null;
+            const before = w.getBoundingClientRect().top;
+            c.classList.remove('luna-sorting'); w.classList.remove('luna-lifted');
+            ws.forEach((t) => { t.style.translate = ''; });
+            if (to !== from) c.insertBefore(w, to > from ? ws[to].nextSibling : ws[to]);
+            const delta = before - w.getBoundingClientRect().top;
+            w.animate({ translate: [`0 ${delta}px`, '0 0'] }, { duration: 200, easing: 'cubic-bezier(.23,1,.32,1)' });
+            if (to !== from) persistOrder(c);
         }
 
-        // keyboard: focus the grip, Up/Down (or Left/Right) moves the tile one step
         c.addEventListener('keydown', (e) => {
             const h = e.target.closest('.luna-drag'); if (!h) return;
-            const dir = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key]; if (!dir) return;
+            const dir = { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (!dir) return;
             e.preventDefault();
-            const w = h.parentElement, ws = tiles(c), i = ws.indexOf(w), j = i + dir;
-            if (j < 0 || j >= ws.length) return;
-            c.insertBefore(w, dir > 0 ? ws[j].nextSibling : ws[j]);
-            h.focus(); persistOrder(c);
+            const w = h.parentElement, ws = tiles(c), i = ws.indexOf(w), k = i + dir;
+            if (k < 0 || k >= ws.length) return;
+            c.insertBefore(w, dir > 0 ? ws[k].nextSibling : ws[k]);
+            persistOrder(c); h.focus();
         });
     }
 
@@ -844,35 +843,108 @@
     });
 })();
 
-/* Vanishing page: never stored unless you undo and choose to keep it */
+/* Vanishing page: the whole sheet scatters and you're back home. Never stored unless you undo and keep it */
 (function () {
     'use strict';
-    document.addEventListener('DOMContentLoaded', () => document.getElementById('fade-btn').addEventListener('click', () => {
+    const EASE = 'cubic-bezier(.23,1,.32,1)';
+
+    /* paint the sheet to a canvas, then let it blow away cell by cell */
+    function scatter(root, area, done) {
+        const W = root.clientWidth, H = root.clientHeight, k = Math.min(devicePixelRatio || 1, 2);
+        const sheet = document.createElement('canvas'), stage = document.createElement('canvas');
+        [sheet, stage].forEach((c) => { c.width = W * k; c.height = H * k; });
+        const s = sheet.getContext('2d'), g = stage.getContext('2d');
+        s.scale(k, k); g.scale(k, k);
+        s.fillStyle = '#000'; s.fillRect(0, 0, W, H);
+
+        const r = area.getBoundingClientRect(), rtl = /[\u0590-\u05FF]/.test(area.value), LH = 35.2;
+        s.font = '400 22px Heebo, sans-serif'; s.fillStyle = '#F6F5EF'; s.textBaseline = 'middle';
+        s.direction = rtl ? 'rtl' : 'ltr'; s.textAlign = 'start';
+        s.save(); s.beginPath(); s.rect(r.left, r.top, r.width, r.height); s.clip();
+        let y = r.top + LH / 2 - area.scrollTop;
+        const put = (t) => { s.fillText(t, rtl ? r.right : r.left, y); y += LH; };
+        area.value.split('\n').forEach((para) => {
+            let line = '';
+            para.split(' ').forEach((word) => {
+                const next = line ? `${line} ${word}` : word;
+                if (line && s.measureText(next).width > r.width) { put(line); line = word; } else line = next;
+            });
+            put(line);
+        });
+        s.restore();
+
+        stage.className = 'lv-dust';
+        document.body.append(stage);
+        root.remove();
+
+        const N = 9, cells = [];
+        for (let cy = 0; cy < H; cy += N) for (let cx = 0; cx < W; cx += N) {
+            cells.push({ x: cx, y: cy, at: 350 + (cx / W * .45 + cy / H * .55) * 1100 + Math.random() * 250,
+                dx: -40 - Math.random() * 140, dy: -60 - Math.random() * 160 });
+        }
+        const t0 = performance.now();
+        (function frame(now) {
+            const t = now - t0, lift = 1 - Math.pow(1 - Math.min(1, t / 450), 3);
+            g.clearRect(0, 0, W, H);
+            g.save();   // the page first steps back, so home shows around its edges
+            g.translate(W / 2, H / 2); g.scale(1 - .08 * lift, 1 - .08 * lift); g.translate(-W / 2, -H / 2);
+            g.beginPath(); g.roundRect ? g.roundRect(0, 0, W, H, 36 * lift) : g.rect(0, 0, W, H);
+            if (t < 350) g.clip();
+            let alive = false;
+            for (const c of cells) {
+                const p = Math.max(0, (t - c.at) / 800);
+                if (p >= 1) continue;
+                alive = true;
+                const e = p * p, size = (N + .6) * (1 - p * .85);
+                g.globalAlpha = 1 - p;
+                g.drawImage(sheet, c.x * k, c.y * k, N * k, N * k,
+                    c.x + c.dx * e + Math.sin(p * 6 + c.y) * 6 * p, c.y + c.dy * e, size, size);
+            }
+            g.restore();
+            if (alive) requestAnimationFrame(frame); else { stage.remove(); done(); }
+        })(t0);
+    }
+
+    function open(text = '') {
         const root = document.createElement('div');
         root.className = 'lv-fade';
         root.innerHTML = `<button type="button" data-a="close">סגירה</button>
             <textarea dir="auto" placeholder="מה מכביד עליך? זה לא יישמר." autocomplete="off"></textarea>
-            <div><button type="button" data-a="release">לשחרר</button><button type="button" data-a="undo" hidden>החזרה</button><button type="button" data-a="keep" hidden>לשמור ביומן</button></div>`;
+            <div><button type="button" data-a="release">לשחרר</button><button type="button" data-a="keep" hidden>לשמור ביומן</button></div>`;
         document.body.append(root);
         const area = root.querySelector('textarea');
-        const btn = (a) => root.querySelector(`[data-a=${a}]`);
-        let timer;
+        area.value = text;
+        root.querySelector('[data-a=keep]').hidden = !text;
         area.focus();
         root.addEventListener('click', (e) => {
             const a = e.target.closest('button')?.dataset.a;
-            if (a === 'close') { clearTimeout(timer); root.remove(); }
-            if (a === 'release' && area.value.trim()) {
-                area.blur(); area.readOnly = true; root.classList.add('gone');
-                btn('release').hidden = btn('keep').hidden = true;
-                btn('undo').hidden = false;
-                timer = setTimeout(() => root.remove(), 8000);
-            }
-            if (a === 'undo') {
-                clearTimeout(timer); root.classList.remove('gone'); area.readOnly = false;
-                btn('undo').hidden = true;
-                btn('release').hidden = btn('keep').hidden = false;
-            }
-            if (a === 'keep') { window.lunaKeep(area.value.trim()); root.remove(); }
+            if (a === 'close') root.remove();
+            if (a === 'keep' && area.value.trim()) { window.lunaKeep(area.value.trim()); root.remove(); }
+            if (a === 'release' && area.value.trim()) release(root, area);
         });
-    }));
+    }
+
+    function release(root, area) {
+        const text = area.value;
+        area.blur(); area.readOnly = true;
+        root.style.pointerEvents = 'none';
+        if (navigator.vibrate) navigator.vibrate(15);
+        const after = () => {
+            const note = document.createElement('div');
+            note.className = 'lv-released';
+            note.setAttribute('role', 'status');
+            note.innerHTML = '<span>הדף שוחרר</span><button type="button">החזרה</button>';
+            document.body.append(note);
+            const timer = setTimeout(() => note.remove(), 6000);
+            note.querySelector('button').onclick = () => { clearTimeout(timer); note.remove(); open(text); };
+        };
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            root.animate({ opacity: [1, 0] }, { duration: 400, easing: EASE }).onfinish = () => { root.remove(); after(); };
+            return;
+        }
+        // wait a moment for the keyboard to close, so the sheet is full height
+        setTimeout(() => scatter(root, area, after), 280);
+    }
+
+    document.addEventListener('DOMContentLoaded', () => document.getElementById('fade-btn').addEventListener('click', () => open()));
 })();
