@@ -39,6 +39,7 @@ document.addEventListener('DOMContentLoaded', () => {
         currentFolderId: null, // To track the currently viewed folder
     };
     let currentlyEditingEntryId = null;
+    let feedScope = null; // journal shown in the timeline; null = all entries
     let initialEntryState = null; // Used to check for unsaved changes
     let currentImageURL = null; // To hold the URL of an uploaded image before saving
     let calendarDate = new Date(); // State for the calendar's currently displayed month
@@ -278,6 +279,11 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     }
+
+    const localDay = (value) => {
+        const d = new Date(value);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
 
     function formatISOForInput(isoString) {
         const date = new Date(isoString);
@@ -615,6 +621,7 @@ document.addEventListener('DOMContentLoaded', () => {
         appData.currentJournalId = journalId;
         const journal = appData.journals.find(j => j.id === journalId);
         if (!journal) return;
+        feedScope = journalId;
 
         if (pushState) {
             history.pushState({ view: 'timeline', journalId: journalId }, '', `#journal-${journalId}`);
@@ -859,14 +866,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div id="entry-textarea" ${isEditing ? 'contenteditable="true"' : ''} placeholder="התחל לכתוב..." dir="rtl"></div>
             </div>
             <div class="composer-toolbar" style="display: ${isEditing ? 'flex' : 'none'};">
-                <button id="add-checklist-btn" class="toolbar-btn" title="הוסף צ'קליסט">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-check-square"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+                <button id="delete-entry-btn" class="toolbar-btn destructive" title="מחק רשומה">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-trash-2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
                 </button>
                 <button id="add-image-btn" class="toolbar-btn" title="הוסף תמונה">
                     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-image"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
                 </button>
-                <button id="delete-entry-btn" class="toolbar-btn destructive" title="מחק רשומה">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-trash-2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
+                <button id="add-checklist-btn" class="toolbar-btn" title="הוסף צ'קליסט">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-check-square"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
                 </button>
             </div>
         `;
@@ -1118,7 +1125,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     const imageContainer = deleteBtn.closest('.image-preview-container');
                     if (imageContainer) {
                         // The image container is wrapped in a contenteditable="false" div
-                        imageContainer.parentElement.remove();
+                        const wrap = imageContainer.parentElement;
+                        (wrap === textInput ? imageContainer : wrap).remove();
                     }
                     // Since this handles legacy images too, check if we need to clear the old URL
                     if (currentImageURL) {
@@ -1172,7 +1180,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 // If in VIEW mode, save changes immediately to Firebase
                 if (!isEditing && entry && journalsRef) {
                     const newHtml = textInput.innerHTML;
-                    journalsRef.child(appData.currentJournalId).child('entries').child(entry.id).update({ text: newHtml });
+                    journalsRef.child(appData.currentJournalId).child('entries').child(entry.id).update({ text: (titleInput.value ? `<strong>${titleInput.value}</strong><br>` : '') + newHtml, imageUrl: null });
                 }
             }
         });
@@ -1429,7 +1437,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const date = new Date(entry.date);
                 const year = date.getFullYear();
                 const month = date.getMonth();
-                const day = date.toISOString().split('T')[0];
+                const day = localDay(date);
                 const wordCount = countWords(entry.text);
 
                 if (!stats.byYear[year]) {
@@ -1629,7 +1637,7 @@ document.addEventListener('DOMContentLoaded', () => {
         appData.journals.forEach(journal => {
             if (journal.entries) {
                 Object.values(journal.entries).forEach(entry => {
-                    entryDates.add(new Date(entry.date).toISOString().split('T')[0]);
+                    entryDates.add(localDay(entry.date));
                 });
             }
         });
@@ -1673,7 +1681,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if(journal.entries) {
                 Object.keys(journal.entries).forEach(key => {
                     const entry = journal.entries[key];
-                    if (new Date(entry.date).toISOString().startsWith(dateString)) {
+                    if (localDay(entry.date) === dateString) {
                         entriesForDate.push({
                             id: key,
                             journalId: journal.id,
@@ -1702,6 +1710,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // History API: Handle back button navigation
     window.addEventListener('popstate', (event) => {
+        if (!appData.currentUser || pinView.style.display === 'flex' || pinSetupView.style.display === 'flex') return;
         const state = event.state;
 
         // Ensure composer is closed when navigating back
@@ -1920,6 +1929,7 @@ document.addEventListener('DOMContentLoaded', () => {
         hideAllViews();
         timelineView.style.display = 'block';
         appData.currentJournalId = null;
+        feedScope = null;
         fab.style.display = 'none'; // Hide FAB in this aggregate view
     }
 
@@ -2429,7 +2439,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
     showLoginBtn.addEventListener('click', () => {
-        loginForm.style.display = 'block';
+        loginForm.style.display = 'flex';
         signupForm.style.display = 'none';
         showLoginBtn.classList.add('active');
         showSignupBtn.classList.remove('active');
@@ -2437,7 +2447,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     showSignupBtn.addEventListener('click', () => {
         loginForm.style.display = 'none';
-        signupForm.style.display = 'block';
+        signupForm.style.display = 'flex';
         showLoginBtn.classList.remove('active');
         showSignupBtn.classList.add('active');
     });
@@ -2686,10 +2696,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 renderInsightsDetailView(stats);
                 renderCalendar(calendarDate);
             } else if (isTimelineVisible) {
-                if (appData.currentJournalId) {
-                    const currentJournalExists = appData.journals.some(j => j.id === appData.currentJournalId);
+                if (feedScope) {
+                    const currentJournalExists = appData.journals.some(j => j.id === feedScope);
                     if (currentJournalExists) {
-                        showTimelineView(appData.currentJournalId, false);
+                        showTimelineView(feedScope, false);
                     } else {
                         showJournalsListView(null, false);
                     }
@@ -2766,10 +2776,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // --- Graph View Event Listeners ---
-    document.getElementById('back-to-timeline-from-graph-btn').addEventListener('click', () => {
-        hideAllViews();
-        timelineView.style.display = 'block';
-    });
+    document.getElementById('back-to-timeline-from-graph-btn').addEventListener('click', () => history.back());
 
     document.querySelector('.graph-filters').addEventListener('click', (e) => {
         if (e.target.classList.contains('filter-btn')) {
