@@ -196,6 +196,21 @@ document.addEventListener('DOMContentLoaded', () => {
         "מה הדאגה הכי גדולה שלך נכון לעכשיו"
     ];
 
+    // Question of the day: rotates by local date, answered or not
+    function dailyQuestion() {
+        const d = new Date();
+        const day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+        const [savedDay, offset] = (localStorage.getItem('luna_q_swap') || '').split(':').map(Number);
+        return QUESTIONS_365[(day + (savedDay === day ? offset : 0)) % QUESTIONS_365.length];
+    }
+    window.lunaDailyQuestion = dailyQuestion;
+    window.lunaSwapQuestion = () => {
+        const d = new Date();
+        const day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+        const [savedDay, offset] = (localStorage.getItem('luna_q_swap') || '').split(':').map(Number);
+        localStorage.setItem('luna_q_swap', `${day}:${(savedDay === day ? offset : 0) + 37}`);
+    };
+
     // --- Helper Functions ---
     function showToast(message) {
         const container = document.getElementById('toast-container');
@@ -713,8 +728,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // --- Graph View Logic ---
-    let weightChart = null;
-
     function parseWeightData(journal) {
         if (!journal || !journal.entries) return [];
 
@@ -747,60 +760,51 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function renderWeightChart(data, range = '1m') {
-        const ctx = document.getElementById('weight-chart').getContext('2d');
+        const box = document.getElementById('weight-chart');
+        const months = { '1m': 1, '3m': 3, '6m': 6, '1y': 12 }[range];
+        const from = new Date(0);
+        if (months) { from.setTime(Date.now()); from.setMonth(from.getMonth() - months); }
+        // smoothed trend: daily noise matters less than direction
+        let avg;
+        const points = data.map(d => ({ ...d, t: (avg = avg === undefined ? d.y : avg + 0.25 * (d.y - avg)) })).filter(d => d.x >= from);
+        if (!points.length) { box.innerHTML = '<p class="lv-w-empty">אין שקילות בטווח הזה</p>'; return; }
 
-        const now = new Date();
-        let startDate = new Date();
+        const W = 340, H = 220, P = 12;
+        const ys = points.flatMap(p => [p.y, p.t]);
+        const min = Math.min(...ys) - 0.3, max = Math.max(...ys) + 0.3;
+        const t0 = +points[0].x, span = (+points[points.length - 1].x - t0) || 1;
+        const X = p => points.length === 1 ? W / 2 : P + (p.x - t0) / span * (W - 2 * P);
+        const Y = v => P + (max - v) / (max - min) * (H - 2 * P);
+        const line = points.map((p, i) => `${i ? 'L' : 'M'}${X(p).toFixed(1)} ${Y(p.t).toFixed(1)}`).join('');
+        const day = d => d.toLocaleDateString('he-IL', { day: 'numeric', month: 'short' });
+        const diff = points[points.length - 1].y - points[0].y;
+        const summary = points.length < 2 ? day(points[0].x) : `${Math.abs(diff) < 0.05 ? 'ללא שינוי' : `${diff > 0 ? 'עלייה' : 'ירידה'} של ${Math.abs(diff).toFixed(1)} ק״ג`} מאז ${day(points[0].x)}`;
 
-        switch (range) {
-            case '1m': startDate.setMonth(now.getMonth() - 1); break;
-            case '3m': startDate.setMonth(now.getMonth() - 3); break;
-            case '6m': startDate.setMonth(now.getMonth() - 6); break;
-            case '1y': startDate.setFullYear(now.getFullYear() - 1); break;
-            case 'all': startDate = new Date(0); break;
-        }
+        box.innerHTML = `<div class="lv-w-head"><b></b><span></span></div>
+            <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="גרף משקל">
+                <path class="area" d="${line}L${X(points[points.length - 1])} ${H}L${X(points[0])} ${H}Z"/>
+                ${points.map(p => `<circle cx="${X(p)}" cy="${Y(p.y)}" r="2.5"/>`).join('')}
+                <path class="trend" d="${line}"/>
+                <line y1="0" y2="${H}" hidden/><circle class="pick" r="6"/>
+            </svg>
+            <div class="lv-w-foot"><span>${day(points[0].x)}</span><span>${day(points[points.length - 1].x)}</span></div>`;
 
-        const filteredData = data.filter(d => d.x >= startDate);
-
-        if (weightChart) {
-            weightChart.data.labels = filteredData.map(d => d.x);
-            weightChart.data.datasets[0].data = filteredData;
-            weightChart.update();
-        } else {
-            weightChart = new Chart(ctx, {
-                type: 'line',
-                data: {
-                    datasets: [{
-                        label: 'Weight',
-                        data: filteredData,
-                        borderColor: 'rgba(211, 237, 231, 1)',
-                        backgroundColor: 'rgba(211, 237, 231, 0.2)',
-                        borderWidth: 2,
-                        tension: 0.1,
-                        fill: true
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: true,
-                    aspectRatio: 1,
-                    scales: {
-                        x: {
-                            type: 'time',
-                            time: { unit: 'day', displayFormats: { day: 'MMM d' }},
-                            ticks: { color: 'rgba(235, 235, 245, 0.6)' },
-                            grid: { color: 'rgba(255, 255, 255, 0.1)' }
-                        },
-                        y: {
-                            beginAtZero: false,
-                            ticks: { color: 'rgba(235, 235, 245, 0.6)', stepSize: 0.2 },
-                            grid: { color: 'rgba(255, 255, 255, 0.1)' }
-                        }
-                    },
-                    plugins: { legend: { display: false } }
-                }
-            });
-        }
+        const svg = box.querySelector('svg'), rule = svg.querySelector('line'), pick = svg.querySelector('.pick');
+        const show = (p, scrubbing) => {
+            box.querySelector('b').textContent = p.y.toFixed(1);
+            box.querySelector('.lv-w-head span').textContent = scrubbing ? day(p.x) : summary;
+            pick.setAttribute('cx', X(p)); pick.setAttribute('cy', Y(p.y));
+            rule.setAttribute('x1', X(p)); rule.setAttribute('x2', X(p));
+            rule.toggleAttribute('hidden', !scrubbing);
+        };
+        const last = points[points.length - 1];
+        const scrub = (e) => {
+            const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W;
+            show(points.reduce((a, b) => Math.abs(X(b) - x) < Math.abs(X(a) - x) ? b : a), true);
+        };
+        svg.onpointerdown = (e) => { svg.setPointerCapture(e.pointerId); scrub(e); };
+        svg.onpointermove = (e) => { if (svg.hasPointerCapture(e.pointerId)) scrub(e); };
+        show(last, false);
     }
 
     function showGraphView(pushState = true) {
@@ -921,11 +925,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 textInput.innerHTML = contentHtml;
             } else if (journal && journal.type === 'questions_365') {
-                const lastIndex = journal.lastQuestionIndex !== undefined ? journal.lastQuestionIndex : -1;
-                const nextIndex = (lastIndex + 1) % QUESTIONS_365.length;
-                const nextQuestion = QUESTIONS_365[nextIndex];
-
-                const question = nextQuestion.trim().replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                const question = dailyQuestion().trim().replace(/</g, "&lt;").replace(/>/g, "&gt;");
                 const contentHtml = `<div class="question-item"><div class="question-text">${question}</div><div class="answer-text" contenteditable="true" placeholder="התשובה שלך..."></div></div>`;
                 textInput.innerHTML = contentHtml;
             }
@@ -998,6 +998,27 @@ document.addEventListener('DOMContentLoaded', () => {
             currentImageURL = null;
         }
 
+        // Draft: kept on this device until the entry is saved or discarded
+        const draftKey = `luna_draft_${appData.currentUser.uid}_${appData.currentJournalId}_${entry ? entry.id : 'new'}`;
+        const dropDraft = () => localStorage.removeItem(draftKey);
+        composerView.oninput = null;
+        if (isEditing) {
+            try {
+                const draft = JSON.parse(localStorage.getItem(draftKey));
+                if (draft) {
+                    titleInput.value = draft.title;
+                    textInput.innerHTML = draft.html;
+                    dateInput.value = draft.date;
+                    showToast('שוחזרה טיוטה שלא נשמרה');
+                }
+            } catch (e) { dropDraft(); }
+            composerView.oninput = () => {
+                try {
+                    localStorage.setItem(draftKey, JSON.stringify({ title: titleInput.value, html: textInput.innerHTML, date: dateInput.value }));
+                } catch (e) { /* storage full (large images) */ }
+            };
+        }
+
         document.getElementById('close-cancel-btn').addEventListener('click', () => {
             if (isEditing && initialEntryState) {
                 const currentState = {
@@ -1011,6 +1032,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     currentState.date !== initialEntryState.date;
                 if (hasChanged) {
                     showConfirmModal('שינויים לא נשמרו', 'האם את/ה בטוח/ה שברצונך לצאת ללא שמירה?', () => {
+                        dropDraft();
                         composerView.classList.remove('visible');
                         currentImageURL = null;
                     });
@@ -1068,21 +1090,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 const journalEntriesRef = journalsRef.child(appData.currentJournalId).child('entries');
 
                 if (isNewEntry) {
+                    const asked = textInput.querySelector('.question-text');
+                    if (asked && textInput.querySelector('.answer-text')?.textContent.trim()) window.lunaThen?.(asked.textContent.trim());
                     journalEntriesRef.push(entryData).then(() => {
+                        dropDraft();
                         showToast('הרשומה נשמרה בהצלחה');
-                        // After saving, update the question index if it's a questions_365 journal
-                        const journal = appData.journals.find(j => j.id === appData.currentJournalId);
-                        if (journal && journal.type === 'questions_365') {
-                            const lastIndex = journal.lastQuestionIndex !== undefined ? journal.lastQuestionIndex : -1;
-                            const nextIndex = (lastIndex + 1) % QUESTIONS_365.length;
-                            journalsRef.child(appData.currentJournalId).update({ lastQuestionIndex: nextIndex }).then(() => {
-                                // Optimistic update for the local state
-                                journal.lastQuestionIndex = nextIndex;
-                            });
-                        }
                     });
                 } else {
                     journalEntriesRef.child(currentlyEditingEntryId).update(entryData).then(() => {
+                        dropDraft();
                         showToast('הרשומה עודכנה בהצלחה');
                     });
                 }
@@ -1285,12 +1301,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
             deleteBtn.addEventListener('click', () => {
                 if (isNewEntry) {
+                    dropDraft();
                     composerView.classList.remove('visible');
                     return;
                 }
                 showConfirmModal('מחיקת רשומה', 'האם את/ה בטוח/ה שברצונך למחוק את הרשומה?', () => {
                     if (currentlyEditingEntryId) {
                         journalsRef.child(appData.currentJournalId).child('entries').child(currentlyEditingEntryId).remove();
+                        dropDraft();
                         composerView.classList.remove('visible');
                     }
                 });
@@ -1829,7 +1847,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (appData.currentJournalId) {
             const journal = appData.journals.find(j => j.id === appData.currentJournalId);
             if (journal && journal.entries) {
-                allEntries = Object.keys(journal.entries).map(key => ({ id: key, ...journal.entries[key] }));
+                allEntries = Object.keys(journal.entries).map(key => ({ id: key, journalId: journal.id, ...journal.entries[key] }));
             }
         } else {
             showJournalName = true;
@@ -1842,7 +1860,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             });
         }
-        const filteredEntries = searchTerm.trim() === '' ? allEntries : allEntries.filter(entry => entry.text.toLowerCase().includes(searchTerm));
+        const filteredEntries = searchTerm.trim() === '' ? allEntries : allEntries.filter(entry => (new DOMParser().parseFromString(entry.text, 'text/html').body.textContent || '').toLowerCase().includes(searchTerm));
         filteredEntries.sort((a, b) => new Date(b.date) - new Date(a.date));
         renderJournalFeed(filteredEntries, showJournalName);
     });
@@ -1896,6 +1914,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
         allEntries.sort((a, b) => new Date(b.date) - new Date(a.date));
+        document.querySelector('.search-bar-container').classList.remove('visible');
         mainTitle.textContent = "Ask me what I learned from all those years...";
         renderJournalFeed(allEntries, true);
         hideAllViews();
@@ -1917,7 +1936,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 const dataToBackup = snapshot.val();
                 if (dataToBackup) {
                     const backupRef = database.ref(`users/${appData.currentUser.uid}/journals_backup`);
-                    backupRef.set(dataToBackup)
+                    backupRef.once('value')
+                        .then(old => old.exists() && database.ref(`users/${appData.currentUser.uid}/journals_backup_prev`).set(old.val()))
+                        .then(() => backupRef.set(dataToBackup))
                         .then(() => {
                             showToast('הגיבוי נוצר בהצלחה!');
                         })
@@ -1932,12 +1953,65 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
+    // Restore only adds what is missing: nothing existing is overwritten or deleted
+    document.getElementById('restore-btn').addEventListener('click', async () => {
+        const root = database.ref(`users/${appData.currentUser.uid}`);
+        if (!navigator.onLine) return showToast('צריך חיבור לאינטרנט כדי לשחזר');
+        try {
+            const [now, last, prev] = (await Promise.all(['journals', 'journals_backup', 'journals_backup_prev']
+                .map(k => root.child(k).once('value')))).map(s => s.val() || {});
+            const updates = {};
+            let journals = 0, entries = 0;
+            const isObject = v => v && typeof v === 'object';
+            const merge = (have, from, path) => Object.entries(from).forEach(([key, value]) => {
+                const to = `${path}${key}`;
+                if (have[key] === undefined) {
+                    updates[to] = value;
+                    have[key] = value;
+                    if (!path) { journals++; entries += Object.keys(value.entries || {}).length; }
+                    else if (path.endsWith('/entries/')) entries++;
+                } else if (isObject(have[key]) && isObject(value)) merge(have[key], value, `${to}/`);
+            });
+            // work on a copy, latest backup first
+            const have = JSON.parse(JSON.stringify(now));
+            merge(have, last, '');
+            merge(have, prev, '');
+            // drop paths already covered by a parent path
+            Object.keys(updates).forEach(p => {
+                if (Object.keys(updates).some(q => p.startsWith(`${q}/`))) delete updates[p];
+            });
+            if (!Object.keys(updates).length) return showToast('אין מה לשחזר: הכל כבר קיים');
+            showConfirmModal('שחזור מגיבוי', `יוחזרו ${journals} יומנים ו-${entries} רשומות שחסרים, כולל כאלה שמחקת בכוונה. שום דבר קיים לא ישתנה.`, () => {
+                root.child('journals').update(updates)
+                    .then(() => showToast('השחזור הושלם'))
+                    .catch(() => showToast('השחזור נכשל, לא בוצע שינוי'));
+            });
+        } catch (e) {
+            showToast('לא ניתן לקרוא את הגיבוי');
+        }
+    });
+
     lockAppBtn.addEventListener('click', () => {
         hideAllViews();
         composerView.classList.remove('visible');
         pinView.style.display = 'flex';
         document.getElementById('pin-input').value = '';
         document.getElementById('pin-input').focus();
+    });
+
+    // Export everything to a file the user keeps
+    document.getElementById('export-btn').addEventListener('click', async () => {
+        const name = `luna-${new Date().toISOString().slice(0, 10)}.json`;
+        const file = new File([JSON.stringify(appData.journals, null, 2)], name, { type: 'application/json' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            try { await navigator.share({ files: [file] }); } catch (e) { /* cancelled */ }
+            return;
+        }
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(file);
+        a.download = name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     });
 
     editJournalsBtn.addEventListener('click', () => {
@@ -2098,9 +2172,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 journalData.subtype = subtype;
                 journalData.template = template;
                 journalData.entries = {};
-                if (type === 'questions_365') {
-                    journalData.lastQuestionIndex = -1;
-                }
             }
 
             const newJournalRef = journalsRef.push();
@@ -2265,6 +2336,8 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
+    const nameKey = (name) => encodeURIComponent(name).replace(/\./g, '%2E');
+
     // --- PIN Pad Logic ---
     function setupPinPad(viewId, inputId, submitBtnId) {
         const view = document.getElementById(viewId);
@@ -2412,16 +2485,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 auth.signInWithEmailAndPassword(emailOrUsername, password)
                     .catch((error) => alert(error.message));
             } else {
-                database.ref('users').orderByChild('profile/username').equalTo(emailOrUsername).once('value', snapshot => {
-                    if (snapshot.exists()) {
-                        const uid = Object.keys(snapshot.val())[0];
-                        const email = snapshot.val()[uid].profile.email;
-                        auth.signInWithEmailAndPassword(email, password)
-                            .catch((error) => alert(error.message));
-                    } else {
-                        alert("User not found.");
-                    }
-                });
+                database.ref(`usernames/${nameKey(emailOrUsername)}`).once('value')
+                    .then((snap) => snap.exists()
+                        ? auth.signInWithEmailAndPassword(snap.val().email, password)
+                        : alert('שם המשתמש לא נמצא. יש להתחבר פעם אחת עם אימייל.'))
+                    .catch((error) => alert(error.message));
             }
         } catch (error) {
             alert(`An unexpected error occurred: ${error.message}`);
@@ -2483,6 +2551,50 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     pinSubmitBtn.addEventListener('click', verifyPin);
+
+    const faceBtn = document.getElementById('face-btn');
+    const faceToggle = document.getElementById('face-toggle-btn');
+    const faceKey = () => `luna_faceid_${appData.currentUser?.uid}`;
+    const random = () => crypto.getRandomValues(new Uint8Array(32));
+    const paintFace = () => {
+        const on = !!localStorage.getItem(faceKey());
+        faceBtn.hidden = !on;
+        faceToggle.setAttribute('aria-label', on ? 'ביטול Face ID' : 'הפעלת Face ID');
+    };
+    new MutationObserver(paintFace).observe(pinView, { attributes: true, attributeFilter: ['style'] });
+    new MutationObserver(paintFace).observe(journalsListView, { attributes: true, attributeFilter: ['style'] });
+
+    faceToggle.addEventListener('click', async () => {
+        if (localStorage.getItem(faceKey())) {
+            localStorage.removeItem(faceKey());
+            showToast('Face ID בוטל');
+            return paintFace();
+        }
+        try {
+            const user = appData.currentUser;
+            const credential = await navigator.credentials.create({ publicKey: {
+                challenge: random(),
+                rp: { name: 'Luna' },
+                user: { id: new TextEncoder().encode(user.uid), name: user.email, displayName: 'Luna' },
+                pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+                authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' }
+            } });
+            localStorage.setItem(faceKey(), btoa(String.fromCharCode(...new Uint8Array(credential.rawId))));
+            showToast('Face ID הופעל');
+            paintFace();
+        } catch (e) {
+            showToast('לא ניתן להפעיל Face ID');
+        }
+    });
+
+    faceBtn.addEventListener('click', async () => {
+        try {
+            const id = Uint8Array.from(atob(localStorage.getItem(faceKey())), c => c.charCodeAt(0));
+            await navigator.credentials.get({ publicKey: { challenge: random(), allowCredentials: [{ type: 'public-key', id }], userVerification: 'required' } });
+            showLoadingIndicator();
+            initializeData(appData.currentUser);
+        } catch (e) { /* cancelled: the PIN pad is still there */ }
+    });
     document.getElementById('pin-input').addEventListener('keydown', (e) => {
         if (e.key === 'Enter') verifyPin();
     });
@@ -2547,7 +2659,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
         hideAllViews();
 
+        // register the username so it can be used to sign in next time
+        database.ref(`users/${user.uid}/profile/username`).once('value').then((snap) => {
+            if (snap.exists()) return database.ref(`usernames/${nameKey(snap.val())}`).set({ uid: user.uid, email: user.email });
+        }).catch(() => { /* name taken by another account */ });
+
         let isFirstLoad = true;
+        journalsRef.off();
         journalsRef.on('value', (snapshot) => {
             const journalsData = snapshot.val();
             appData.journals = journalsData ? Object.keys(journalsData).map(key => ({ id: key, ...journalsData[key] })) : [];
@@ -2671,4 +2789,12 @@ document.addEventListener('DOMContentLoaded', () => {
     window.showTimelineView = showTimelineView;
     window.appData = appData;
     window.openNewJournalModal = openNewJournalModal;
+    window.lunaKeep = (text) => {
+        const journal = appData.journals.find(j => j.name === 'מחשבות') || appData.journals.find(j => !j.type || j.type === 'default');
+        if (!journal) return showToast('אין יומן רגיל לשמירה');
+        const box = document.createElement('div');
+        text.split('\n').forEach(line => { const d = box.appendChild(document.createElement('div')); d.textContent = line; if (!line) d.innerHTML = '<br>'; });
+        journalsRef.child(journal.id).child('entries').push({ date: new Date().toISOString(), text: box.innerHTML })
+            .then(() => showToast(`נשמר ב${journal.name}`));
+    };
 });
