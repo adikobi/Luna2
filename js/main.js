@@ -196,6 +196,13 @@ document.addEventListener('DOMContentLoaded', () => {
         "מה הדאגה הכי גדולה שלך נכון לעכשיו"
     ];
 
+    // Question of the day: rotates by local date, answered or not
+    function dailyQuestion() {
+        const d = new Date();
+        return QUESTIONS_365[Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) % QUESTIONS_365.length];
+    }
+    window.lunaDailyQuestion = dailyQuestion;
+
     // --- Helper Functions ---
     function showToast(message) {
         const container = document.getElementById('toast-container');
@@ -921,11 +928,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 textInput.innerHTML = contentHtml;
             } else if (journal && journal.type === 'questions_365') {
-                const lastIndex = journal.lastQuestionIndex !== undefined ? journal.lastQuestionIndex : -1;
-                const nextIndex = (lastIndex + 1) % QUESTIONS_365.length;
-                const nextQuestion = QUESTIONS_365[nextIndex];
-
-                const question = nextQuestion.trim().replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                const question = dailyQuestion().trim().replace(/</g, "&lt;").replace(/>/g, "&gt;");
                 const contentHtml = `<div class="question-item"><div class="question-text">${question}</div><div class="answer-text" contenteditable="true" placeholder="התשובה שלך..."></div></div>`;
                 textInput.innerHTML = contentHtml;
             }
@@ -1070,16 +1073,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (isNewEntry) {
                     journalEntriesRef.push(entryData).then(() => {
                         showToast('הרשומה נשמרה בהצלחה');
-                        // After saving, update the question index if it's a questions_365 journal
-                        const journal = appData.journals.find(j => j.id === appData.currentJournalId);
-                        if (journal && journal.type === 'questions_365') {
-                            const lastIndex = journal.lastQuestionIndex !== undefined ? journal.lastQuestionIndex : -1;
-                            const nextIndex = (lastIndex + 1) % QUESTIONS_365.length;
-                            journalsRef.child(appData.currentJournalId).update({ lastQuestionIndex: nextIndex }).then(() => {
-                                // Optimistic update for the local state
-                                journal.lastQuestionIndex = nextIndex;
-                            });
-                        }
                     });
                 } else {
                     journalEntriesRef.child(currentlyEditingEntryId).update(entryData).then(() => {
@@ -2098,9 +2091,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 journalData.subtype = subtype;
                 journalData.template = template;
                 journalData.entries = {};
-                if (type === 'questions_365') {
-                    journalData.lastQuestionIndex = -1;
-                }
             }
 
             const newJournalRef = journalsRef.push();

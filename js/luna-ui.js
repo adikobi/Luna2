@@ -1,0 +1,774 @@
+/* ==========================================================================
+   Luna — feature layer
+   Adds: mood tracking, #hashtag tags + filter bar, writing streaks,
+   daily reflection prompt, "on this day" memories, mood/tag insights,
+   live word count, and a draggable bottom sheet.
+
+   Data model is UNCHANGED. Entries keep {date, text, imageUrl}. Extra data
+   lives inside `text`:
+     - tags  = ordinary #hashtags typed in the text
+     - mood  = an empty hidden marker <span class="luna-meta" data-mood="1..5">
+   Old entries keep working; new entries are readable by older builds.
+   ========================================================================== */
+(function () {
+    'use strict';
+
+    const $ = (s, r) => (r || document).querySelector(s);
+    const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const icons = () => { try { window.lucide && window.lucide.createIcons(); } catch (e) { /* noop */ } };
+
+    const MOODS = [
+        { v: 1, e: '😞', l: 'קשה' },
+        { v: 2, e: '😕', l: 'לא פשוט' },
+        { v: 3, e: '😐', l: 'בסדר' },
+        { v: 4, e: '🙂', l: 'טוב' },
+        { v: 5, e: '😄', l: 'מצוין' }
+    ];
+    const moodOf = (v) => MOODS[v - 1];
+
+    /* ------------------------------------------------------------------
+       Data helpers (read-only against window.appData)
+       ------------------------------------------------------------------ */
+    const journals = () => (window.appData && window.appData.journals) || [];
+    const SKIP_TYPES = new Set(['folder', 'emotion', 'graph']);
+
+    function writingEntries() {
+        const out = [];
+        journals().forEach((j) => {
+            if (!j.entries || SKIP_TYPES.has(j.type)) return;
+            Object.keys(j.entries).forEach((id) => {
+                const e = j.entries[id];
+                if (e && e.date) out.push({ id, journalId: j.id, journalName: j.name, date: e.date, text: e.text || '' });
+            });
+        });
+        return out;
+    }
+    function scopeEntries() {
+        const id = window.appData && window.appData.currentJournalId;
+        if (!id) return writingEntries();
+        return writingEntries().filter((e) => e.journalId === id);
+    }
+    function findEntry(journalId, id) {
+        const j = journals().find((x) => x.id === journalId);
+        return j && j.entries && j.entries[id] ? j.entries[id] : null;
+    }
+
+    const textOf = (html) => String(html || '')
+        .replace(/<(br|\/div|\/p|\/li|\/h\d)\s*\/?>/gi, ' ').replace(/<[^>]*>/g, ' ')
+        .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;|&#39;/g, "'")
+        .replace(/\s+/g, ' ').trim();
+
+    const parseCache = new Map();
+    function parse(html) {
+        const key = html || '';
+        if (parseCache.has(key)) return parseCache.get(key);
+        const mm = /data-mood="([1-5])"/.exec(key);
+        const tags = new Set();
+        const re = /(^|\s)#(\p{L}[\p{L}\p{N}_]{0,29})/gu;
+        const t = textOf(key); let m;
+        while ((m = re.exec(t))) tags.add(m[2].toLowerCase());
+        const res = { mood: mm ? +mm[1] : 0, tags: Array.from(tags), words: t ? t.split(' ').filter(Boolean).length : 0 };
+        if (parseCache.size > 800) parseCache.clear();
+        parseCache.set(key, res);
+        return res;
+    }
+
+    const pad = (n) => String(n).padStart(2, '0');
+    const dayKey = (d) => { const x = new Date(d); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; };
+
+    function streakInfo() {
+        const days = new Set(writingEntries().map((e) => dayKey(e.date)));
+        const d = new Date(); d.setHours(12, 0, 0, 0);
+        const today = new Date(d);
+        if (!days.has(dayKey(d))) d.setDate(d.getDate() - 1);   // streak survives until midnight
+        let cur = 0;
+        while (days.has(dayKey(d))) { cur++; d.setDate(d.getDate() - 1); }
+        let best = 0, run = 0, prev = null;
+        Array.from(days).sort().forEach((k) => {
+            const t = new Date(`${k}T12:00:00`);
+            run = prev && Math.round((t - prev) / 864e5) === 1 ? run + 1 : 1;
+            best = Math.max(best, run); prev = t;
+        });
+        const week = [];
+        for (let i = 6; i >= 0; i--) {
+            const x = new Date(today); x.setDate(today.getDate() - i);
+            week.push({ on: days.has(dayKey(x)), today: i === 0, label: 'אבגדהוש'[x.getDay()] });
+        }
+        return { cur, best, week, weekCount: week.filter((w) => w.on).length, total: days.size };
+    }
+
+    /* ------------------------------------------------------------------
+       Toast
+       ------------------------------------------------------------------ */
+    function toast(msg) {
+        const c = $('#toast-container'); if (!c) return;
+        const t = document.createElement('div'); t.className = 'toast-message'; t.textContent = msg; c.appendChild(t);
+        setTimeout(() => t.classList.add('show'), 10);
+        setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 320); }, 2600);
+    }
+
+    /* ------------------------------------------------------------------
+       Composer: mood picker, tag shortcuts, live word count
+       ------------------------------------------------------------------ */
+    let composerMood = 0;
+
+    function ensureMarker(ta, mood) {
+        let mk = ta.querySelector('.luna-meta');
+        if (!mood) { if (mk) mk.remove(); return; }
+        if (!mk) {
+            mk = document.createElement('span'); mk.className = 'luna-meta';
+            mk.setAttribute('contenteditable', 'false'); ta.appendChild(mk);
+        }
+        mk.dataset.mood = String(mood);
+    }
+    function placeCaretAtEnd(ta) {
+        const sel = window.getSelection();
+        if (sel.rangeCount && ta.contains(sel.anchorNode)) return;
+        ta.focus();
+        const r = document.createRange(); r.selectNodeContents(ta); r.collapse(false);
+        sel.removeAllRanges(); sel.addRange(r);
+    }
+
+    function enhanceComposer() {
+        const ta = $('#entry-textarea'); const meta = $('#composer-view .composer-metadata');
+        if (!ta || !meta || ta.dataset.luna) return;
+        ta.dataset.luna = '1';
+        const jr = journals().find((j) => j.id === (window.appData && window.appData.currentJournalId));
+        if (jr && jr.type === 'graph') return;                       // weight journal: no mood/tags
+
+        const marker = ta.querySelector('.luna-meta');
+        composerMood = marker ? +marker.dataset.mood || 0 : 0;
+
+        if (!ta.isContentEditable) {                                 // view mode: read-only badge
+            if (composerMood) meta.insertAdjacentHTML('afterend', `<div class="luna-view-mood">${pillHTML(composerMood)}</div>`);
+            return;
+        }
+
+        const topTags = tagCounts(writingEntries()).slice(0, 8);
+        const row = document.createElement('div'); row.className = 'luna-composer-row';
+        row.innerHTML = `
+            <div class="luna-mood-group" role="radiogroup" aria-label="מצב רוח">
+                ${MOODS.map((m) => `<button type="button" class="luna-mood-btn" role="radio" data-v="${m.v}" style="--mood:var(--mood-${m.v})" aria-label="${m.l}" aria-checked="${composerMood === m.v}">${m.e}</button>`).join('')}
+            </div>
+            <div class="luna-sub"><span class="luna-mood-label"></span><span class="luna-wordcount"></span></div>
+            ${topTags.length ? `<div class="luna-tag-row">${topTags.map((t) => `<button type="button" class="luna-tag" data-insert="#${esc(t.tag)}">#${esc(t.tag)}</button>`).join('')}</div>` : ''}`;
+        meta.after(row);
+
+        const label = $('.luna-mood-label', row), wc = $('.luna-wordcount', row);
+        const paint = () => {
+            $$('.luna-mood-btn', row).forEach((b) => b.setAttribute('aria-checked', String(+b.dataset.v === composerMood)));
+            label.textContent = composerMood ? moodOf(composerMood).l : 'איך עבר עליך?';
+        };
+        const count = () => {
+            const n = parse(ta.innerHTML).words; wc.textContent = n ? `${n} מילים` : '';
+            // show the placeholder when the only thing inside is the hidden mood marker
+            ta.classList.toggle('luna-empty-body', n === 0 && !!ta.querySelector('.luna-meta') && !ta.querySelector('img, input, .question-item'));
+        };
+        paint(); count();
+        ta.addEventListener('input', count);
+
+        row.addEventListener('click', (e) => {
+            const mb = e.target.closest('.luna-mood-btn');
+            if (mb) {
+                const v = +mb.dataset.v; composerMood = composerMood === v ? 0 : v;
+                ensureMarker(ta, composerMood); paint(); count(); if (navigator.vibrate) navigator.vibrate(8);
+                return;
+            }
+        });
+        row.addEventListener('pointerdown', (e) => { if (e.target.closest('.luna-tag')) e.preventDefault(); });   // keep caret
+        row.addEventListener('click', (e) => {
+            const tb = e.target.closest('.luna-tag'); if (!tb) return;
+            placeCaretAtEnd(ta);
+            document.execCommand('insertText', false, `${tb.dataset.insert} `);
+            count();
+        });
+    }
+
+    // Before main.js reads innerHTML on save, make sure the marker matches the UI
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('#save-btn')) return;
+        const ta = $('#entry-textarea');
+        if (ta && ta.dataset.luna && ta.isContentEditable) ensureMarker(ta, composerMood);
+    }, true);
+
+    /* ------------------------------------------------------------------
+       Cards: mood pill + tag chips, filtering
+       ------------------------------------------------------------------ */
+    const pillHTML = (v) => `<span class="luna-mood-pill" style="--mood:var(--mood-${v})">${moodOf(v).e} ${moodOf(v).l}</span>`;
+
+    function decorate(container) {
+        $$('.journal-card:not([data-luna])', container).forEach((card) => {
+            card.dataset.luna = '1';
+            const entry = findEntry(card.dataset.journalId, card.dataset.id);
+            if (!entry) return;
+            const p = parse(entry.text);
+            card.dataset.lunaMood = p.mood || '';
+            card.dataset.lunaTags = p.tags.join(' ');
+            if (p.mood) { const md = $('.metadata', card); md && md.insertAdjacentHTML('beforeend', pillHTML(p.mood)); }
+            if (p.tags.length) {
+                const body = $('.body-text', card);
+                body && body.insertAdjacentHTML('afterend', `<div class="luna-tags">${p.tags.slice(0, 6).map((t) => `<button type="button" class="luna-tag" data-tag="${esc(t)}">#${esc(t)}</button>`).join('')}</div>`);
+            }
+        });
+    }
+
+    const filter = { scope: null, tag: null, mood: 0, keep: false };
+
+    function tagCounts(entries) {
+        const map = new Map();
+        entries.forEach((e) => parse(e.text).tags.forEach((t) => map.set(t, (map.get(t) || 0) + 1)));
+        return Array.from(map, ([tag, n]) => ({ tag, n })).sort((a, b) => b.n - a.n || a.tag.localeCompare(b.tag, 'he'));
+    }
+
+    let barHtml = '';
+    function renderFilterBar() {
+        const timeline = $('#timeline-view'); if (!timeline) return;
+        let bar = $('#luna-filter-bar');
+        if (!bar) { bar = document.createElement('div'); bar.id = 'luna-filter-bar'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'סינון'); const sb = $('.search-bar-container', timeline); sb.after(bar); }
+        const entries = scopeEntries();
+        const moodN = [0, 0, 0, 0, 0, 0]; entries.forEach((e) => { moodN[parse(e.text).mood]++; });
+        const tags = tagCounts(entries).slice(0, 14);
+        if (filter.tag && !tags.some((t) => t.tag === filter.tag)) filter.tag = null;
+        const moods = MOODS.filter((m) => moodN[m.v] > 0);
+        const html = [
+            ...moods.map((m) => `<button class="luna-chip" data-mood="${m.v}" aria-pressed="${filter.mood === m.v}" aria-label="${m.l}">${m.e} <span class="n">${moodN[m.v]}</span></button>`),
+            moods.length && tags.length ? '<span class="luna-bar-sep"></span>' : '',
+            ...tags.map((t) => `<button class="luna-chip" data-tag="${esc(t.tag)}" aria-pressed="${filter.tag === t.tag}">#${esc(t.tag)} <span class="n">${t.n}</span></button>`)
+        ].join('');
+        bar.hidden = !html;
+        if (html !== barHtml) { bar.innerHTML = html; barHtml = html; }
+    }
+
+    function applyFilter() {
+        const feed = $('#journal-feed'); if (!feed) return;
+        const scope = (window.appData && window.appData.currentJournalId) || 'all';
+        if (filter.scope !== scope) { filter.scope = scope; filter.tag = null; filter.mood = 0; }
+        renderFilterBar();
+        const active = !!(filter.tag || filter.mood);
+        let header = null, any = false;
+        Array.from(feed.children).forEach((ch) => {
+            if (ch.classList.contains('month-header')) { header = ch; ch.hidden = active; return; }
+            if (!ch.classList.contains('journal-card')) return;
+            const tags = (ch.dataset.lunaTags || '').split(' ');
+            const ok = (!filter.tag || tags.includes(filter.tag)) && (!filter.mood || +ch.dataset.lunaMood === filter.mood);
+            ch.hidden = !ok;
+            if (ok) { any = true; if (active && header) { header.hidden = false; header = null; } }
+        });
+        const old = $('.luna-empty', feed);
+        if (active && !any) { if (!old) feed.insertAdjacentHTML('beforeend', '<p class="luna-empty">אין רשומות שמתאימות לסינון</p>'); }
+        else if (old) old.remove();
+    }
+
+    document.addEventListener('click', (e) => {
+        const chip = e.target.closest('#luna-filter-bar .luna-chip');
+        if (chip) {
+            if (chip.dataset.tag) filter.tag = filter.tag === chip.dataset.tag ? null : chip.dataset.tag;
+            else filter.mood = filter.mood === +chip.dataset.mood ? 0 : +chip.dataset.mood;
+            $$('#luna-filter-bar .luna-chip').forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.tag ? c.dataset.tag === filter.tag : +c.dataset.mood === filter.mood)));
+            applyFilter();
+            return;
+        }
+        const tagBtn = e.target.closest('.journal-card .luna-tag');
+        if (tagBtn) {                       // don't open the entry; filter by this tag
+            e.stopPropagation();
+            filter.tag = tagBtn.dataset.tag;
+            applyFilter(); $('#journal-feed') && $('#timeline-view') && ($('#timeline-view').scrollTop = 0);
+        }
+    }, true);
+
+    /* ------------------------------------------------------------------
+       Home: streak, on-this-day
+       ------------------------------------------------------------------ */
+    let homeHtml = '';
+
+    function memories() {
+        const now = new Date();
+        return writingEntries().filter((e) => {
+            const d = new Date(e.date);
+            return d.getMonth() === now.getMonth() && d.getDate() === now.getDate() && d.getFullYear() < now.getFullYear() && textOf(e.text).length > 0;
+        }).sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 2);
+    }
+
+    function renderHome() {
+        const anchor = $('#insights-widget-container'); if (!anchor) return;
+        let root = $('#luna-home-extras');
+        if (!root) { root = document.createElement('section'); root.id = 'luna-home-extras'; root.setAttribute('aria-label', 'היום'); anchor.after(root); }
+        if (!journals().length) { root.hidden = true; return; }
+        root.hidden = false;
+
+        const s = streakInfo();
+        const count = s.cur === 0 ? 'רצף חדש מתחיל היום' : s.cur === 1 ? 'יום אחד ברצף' : `${s.cur} ימים ברצף`;
+        const mem = memories();
+        const html = `
+            <div class="luna-card luna-streak" tabindex="0" role="button" aria-label="Insights">
+                <p class="lv-count">${count}</p>
+                <div class="luna-week">${s.week.map((d) => `<div class="luna-day${d.on ? ' on' : ''}${d.today ? ' today' : ''}"><b></b>${d.label}</div>`).join('')}</div>
+            </div>
+            ${mem.map((e) => {
+                const yrs = new Date().getFullYear() - new Date(e.date).getFullYear();
+                const snippet = textOf(e.text).slice(0, 200);
+                return `<div class="journal-card luna-memory-card" data-id="${esc(e.id)}" data-journal-id="${esc(e.journalId)}" role="button" tabindex="0">
+                    <p class="luna-eyebrow">ביום הזה · לפני ${yrs === 1 ? 'שנה' : yrs + ' שנים'} · ${esc(e.journalName || '')}</p>
+                    <div class="body-text" dir="auto">${esc(snippet)}</div></div>`;
+            }).join('')}`;
+
+        if (html === homeHtml) return;
+        homeHtml = html; root.innerHTML = html; icons();
+    }
+
+    document.addEventListener('keydown', (e) => {
+        if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('luna-memory-card')) { e.preventDefault(); e.target.click(); }
+    });
+
+    /* ------------------------------------------------------------------
+       Insights extras
+       ------------------------------------------------------------------ */
+    function renderInsights() {
+        const host = $('#insights-view .insights-main-stats'); if (!host) return;
+        let root = $('#luna-insights-extras');
+        if (!root) { root = document.createElement('section'); root.id = 'luna-insights-extras'; host.after(root); }
+        const s = streakInfo(), all = writingEntries();
+
+        // 30-day mood series
+        const sums = new Map();
+        all.forEach((e) => { const p = parse(e.text); if (!p.mood) return; const k = dayKey(e.date); const o = sums.get(k) || { t: 0, n: 0 }; o.t += p.mood; o.n++; sums.set(k, o); });
+        const bars = []; let tot = 0, cnt = 0; const today = new Date(); today.setHours(12, 0, 0, 0);
+        for (let i = 29; i >= 0; i--) {
+            const d = new Date(today); d.setDate(today.getDate() - i);
+            const o = sums.get(dayKey(d));
+            if (o) { const a = o.t / o.n; tot += o.t; cnt += o.n; bars.push({ a }); } else bars.push({ a: 0 });
+        }
+        const avg = cnt ? tot / cnt : 0;
+        const tags = tagCounts(all).slice(0, 12);
+
+        root.innerHTML = `
+            <div class="luna-stat-row">
+                <div class="luna-stat"><div class="v">${s.cur}</div><div class="l">רצף נוכחי</div></div>
+                <div class="luna-stat"><div class="v">${s.best}</div><div class="l">הרצף הארוך ביותר</div></div>
+                <div class="luna-stat"><div class="v">${s.weekCount}/7</div><div class="l">ימים השבוע</div></div>
+            </div>
+            <div class="luna-card">
+                <p class="luna-eyebrow">מצב רוח · 30 ימים אחרונים</p>
+                ${cnt ? `<div class="luna-mood-chart" role="img" aria-label="גרף מצב רוח">${bars.map((b) => `<div class="luna-bar" style="height:${b.a ? 14 + (b.a / 5) * 58 : 5}px;${b.a ? `background:var(--mood-${Math.round(b.a)})` : ''}"></div>`).join('')}</div>
+                       <div class="luna-mood-sub"><span>ממוצע ${avg.toFixed(1)} · ${moodOf(Math.round(avg)).l}</span><span>${cnt} רישומים</span></div>`
+                    : '<p class="luna-empty" style="padding:18px 0 4px">בחר/י מצב רוח בכתיבה, וכאן תופיע המגמה שלך.</p>'}
+            </div>
+            ${tags.length ? `<div class="luna-card"><p class="luna-eyebrow">תגיות נפוצות</p><div class="luna-tag-cloud">${tags.map((t) => `<button class="luna-chip" data-cloud-tag="${esc(t.tag)}">#${esc(t.tag)} <span class="n">${t.n}</span></button>`).join('')}</div></div>` : ''}`;
+    }
+
+    document.addEventListener('click', (e) => {
+        const c = e.target.closest('[data-cloud-tag]'); if (!c) return;
+        filter.tag = c.dataset.cloudTag; filter.mood = 0; filter.scope = 'all'; filter.keep = true;
+        const b = $('#show-all-entries-btn'); b && b.click();
+    });
+
+
+    /* ------------------------------------------------------------------
+       FABs: re-parented to <body> so no transformed/scrolling ancestor can
+       ever drag them along; visibility follows the active view.
+       ------------------------------------------------------------------ */
+    function liftFabs() {
+        const fab = $('#fab'); if (fab) document.body.appendChild(fab);
+        const views = [['timeline-view', 'timeline'], ['journals-list-view', 'list']];
+        const sync = () => {
+            let cur = '';
+            views.forEach(([id, k]) => { const v = document.getElementById(id); if (v && v.style.display !== 'none' && v.style.display !== '') cur = k; });
+            document.body.dataset.lunaView = cur;
+        };
+        views.forEach(([id]) => { const v = document.getElementById(id); if (v) new MutationObserver(sync).observe(v, { attributes: true, attributeFilter: ['style'] }); });
+        sync();
+    }
+
+    /* ------------------------------------------------------------------
+       Loading skeleton for the journals grid (cleared by main.js's render)
+       ------------------------------------------------------------------ */
+    function skeleton() {
+        const c = $('#journals-list-container');
+        if (c && !c.children.length) c.innerHTML = Array(6).fill('<div class="luna-skel" aria-hidden="true"></div>').join('');
+    }
+
+    /* ------------------------------------------------------------------
+       Reorder journals (edit mode): drag the grip, or focus it + arrow keys.
+       Order persists as `order` on each sibling; main.js is untouched, we just
+       sort its freshly rendered tiles.
+       ------------------------------------------------------------------ */
+    const LIST = '#journals-list-container';
+    const tiles = (c) => $$(':scope > .journal-list-item-wrapper', c);
+    const tileId = (w) => w.firstElementChild && w.firstElementChild.dataset.id;
+
+    function applyOrder() {
+        const c = $(LIST); if (!c) return;
+        const ws = tiles(c); if (!ws.length) return;
+        const list = journals(), pos = new Map(list.map((j, i) => [j.id, i]));
+        const ord = (w) => { const j = list.find((x) => x.id === tileId(w)); return j && typeof j.order === 'number' ? j.order : Infinity; };
+        const sorted = ws.slice().sort((a, b) => (ord(a) - ord(b)) || ((pos.get(tileId(a)) || 0) - (pos.get(tileId(b)) || 0)) || 0);
+        if (sorted.some((w, i) => w !== ws[i])) sorted.forEach((w) => c.appendChild(w));
+        ws.forEach((w) => {
+            if (w.querySelector('.luna-drag')) return;
+            const h = document.createElement('button');
+            h.className = 'luna-drag'; h.type = 'button'; h.setAttribute('aria-label', 'שינוי סדר');
+            h.innerHTML = '<i data-lucide="grip"></i>';
+            w.appendChild(h);
+        });
+        icons();
+    }
+
+    function persistOrder(c) {
+        try {
+            const uid = window.appData.currentUser.uid, upd = {};
+            tiles(c).forEach((w, i) => { upd[`${tileId(w)}/order`] = i; });
+            window.firebase.database().ref(`users/${uid}/journals`).update(upd);
+        } catch (e) { toast('לא ניתן לשמור את הסדר'); }
+    }
+
+    function initReorder() {
+        const c = $(LIST); if (!c) return;
+        let st = null;
+
+        c.addEventListener('pointerdown', (e) => {
+            const h = e.target.closest('.luna-drag'); if (!h || st) return;
+            e.preventDefault();
+            const w = h.parentElement, sc = $('#journals-list-view'), r = w.getBoundingClientRect();
+            st = {
+                w, h, sc, id: e.pointerId, tx: 0, ty: 0, px: e.clientX, py: e.clientY, raf: 0,
+                gx: e.clientX - (r.left + r.width / 2), gy: e.clientY - (r.top + r.height / 2),
+                slots: tiles(c).map((t) => { const q = t.getBoundingClientRect(); return { x: q.left + q.width / 2, y: q.top + q.height / 2 + sc.scrollTop }; })
+            };
+            c.classList.add('luna-sorting'); w.classList.add('luna-lifted');
+            try { h.setPointerCapture(e.pointerId); } catch (_) { /* noop */ }
+            try { navigator.vibrate && navigator.vibrate(8); } catch (_) { /* noop */ }
+            loop();
+        });
+        c.addEventListener('pointermove', (e) => { if (st && e.pointerId === st.id) { st.px = e.clientX; st.py = e.clientY; } });
+        const end = (e) => { if (st && e.pointerId === st.id) drop(); };
+        c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
+
+        function loop() {
+            if (!st) return;
+            const { w, sc } = st, r = w.getBoundingClientRect();
+            // auto-scroll near the edges
+            const vr = sc.getBoundingClientRect(), edge = 70;
+            if (st.py < vr.top + edge) sc.scrollTop -= Math.ceil((vr.top + edge - st.py) / 5);
+            else if (st.py > vr.bottom - edge) sc.scrollTop += Math.ceil((st.py - (vr.bottom - edge)) / 5);
+            // follow the pointer: visual centre = pointer - grab offset; layout centre = rect centre - current translate
+            const lcx = r.left + r.width / 2 - st.tx, lcy = r.top + r.height / 2 - st.ty;
+            st.tx = st.px - st.gx - lcx; st.ty = st.py - st.gy - lcy;
+            w.style.translate = `${st.tx}px ${st.ty}px`;
+            // nearest slot decides the index
+            const X = st.px - st.gx, Y = st.py - st.gy + sc.scrollTop;
+            let best = 0, bd = Infinity;
+            st.slots.forEach((s, i) => { const d = (s.x - X) ** 2 + (s.y - Y) ** 2; if (d < bd) { bd = d; best = i; } });
+            const cur = tiles(c).indexOf(w);
+            if (best !== cur) {
+                const before = w.getBoundingClientRect();
+                const others = tiles(c).filter((t) => t !== w); c.insertBefore(w, others[best] || null);
+                const after = w.getBoundingClientRect();     // keep the lifted tile under the finger
+                st.tx += before.left - after.left; st.ty += before.top - after.top;
+                w.style.translate = `${st.tx}px ${st.ty}px`;
+            }
+            st.raf = requestAnimationFrame(loop);
+        }
+
+        function drop() {
+            cancelAnimationFrame(st.raf);
+            const { w } = st; st = null;
+            w.style.translate = ''; w.classList.remove('luna-lifted');
+            c.classList.remove('luna-sorting');
+            persistOrder(c);
+        }
+
+        // keyboard: focus the grip, Up/Down (or Left/Right) moves the tile one step
+        c.addEventListener('keydown', (e) => {
+            const h = e.target.closest('.luna-drag'); if (!h) return;
+            const dir = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key]; if (!dir) return;
+            e.preventDefault();
+            const w = h.parentElement, ws = tiles(c), i = ws.indexOf(w), j = i + dir;
+            if (j < 0 || j >= ws.length) return;
+            c.insertBefore(w, dir > 0 ? ws[j].nextSibling : ws[j]);
+            h.focus(); persistOrder(c);
+        });
+    }
+
+    /* ------------------------------------------------------------------
+       Boot — runs after main.js's own DOMContentLoaded handler
+       ------------------------------------------------------------------ */
+    function watchVisible(el, onShow) {
+        if (!el) return;
+        let was = false;
+        new MutationObserver(() => {
+            const vis = el.style.display !== 'none' && el.style.display !== '';
+            if (vis && !was) onShow(); was = vis;
+        }).observe(el, { attributes: true, attributeFilter: ['style'] });
+    }
+    function watchChildren(el, fn) {
+        if (!el) return;
+        const obs = new MutationObserver(() => { obs.disconnect(); try { fn(); } finally { obs.observe(el, { childList: true }); } });
+        obs.observe(el, { childList: true });
+    }
+
+    function boot() {
+        // 1) leaving/entering the timeline resets the filter (created first -> runs first)
+        watchVisible($('#timeline-view'), () => { if (!filter.keep) { filter.tag = null; filter.mood = 0; } filter.keep = false; });
+        // 2) composer content is rebuilt by main.js on every open
+        watchChildren($('#composer-view'), enhanceComposer);
+        // 3) feeds
+        watchChildren($('#journal-feed'), () => { decorate($('#journal-feed')); applyFilter(); });
+        watchChildren($('#entries-for-date-view'), () => decorate($('#entries-for-date-view')));
+        // 4) home + insights refresh with every Firebase value event (widget is re-rendered each time)
+        watchChildren($('#insights-widget-container'), () => { renderHome(); if ($('#insights-view') && $('#insights-view').style.display === 'block') renderInsights(); });
+        watchVisible($('#journals-list-view'), renderHome);
+        watchVisible($('#insights-view'), renderInsights);
+        renderHome();
+        liftFabs();
+        skeleton();
+        initReorder();
+        watchChildren($(LIST), applyOrder);
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+    else boot();
+})();
+
+/* Luna UI: theme, menu, diary rows, home, insights */
+(function () {
+    'use strict';
+    const $ = (s, r = document) => r.querySelector(s);
+    const icons = () => window.lucide && window.lucide.createIcons();
+
+    /* theme: follows the system until the user picks one */
+    const system = matchMedia('(prefers-color-scheme: dark)');
+    const saved = () => { try { return localStorage.getItem('luna_theme'); } catch (e) { return null; } };
+    const themeBtn = $('#theme-btn');
+    function setTheme(t) {
+        document.documentElement.dataset.theme = t;
+        themeBtn.innerHTML = `<i data-lucide="${t === 'dark' ? 'sun' : 'moon'}"></i>`;
+        themeBtn.setAttribute('aria-label', t === 'dark' ? 'מצב בהיר' : 'מצב כהה');
+        icons();
+    }
+    const current = () => saved() || (system.matches ? 'dark' : 'light');
+    setTheme(current());
+    system.addEventListener('change', () => setTheme(current()));
+
+    /* any Hebrew in a block makes it RTL, even when it opens with English or a link */
+    function bidi(el, deep = true) {
+        const blocks = deep ? el.querySelectorAll('div,p,li,blockquote,label') : [];
+        [el, ...blocks].forEach((b) => {
+            const t = b.textContent, dir = /[\u0590-\u05FF]/.test(t) || !/[A-Za-z]/.test(t) ? 'rtl' : 'ltr';
+            if (b.getAttribute('dir') !== dir) b.setAttribute('dir', dir);
+        });
+    }
+
+    function row(card) {
+        if (card.classList.contains('lv-row')) return;
+        const j = ((window.appData && window.appData.journals) || []).find((x) => x.id === card.dataset.journalId || x.id === window.appData.currentJournalId);
+        const id = card.dataset.id || '';
+        const emoji = /^emoji-(\d{4}-\d{2}-\d{2})/.exec(id);
+        const entry = j && j.entries && j.entries[id];
+        const d = emoji ? new Date(emoji[1] + 'T12:00:00') : entry && new Date(entry.date);
+        if (!d) return;
+        card.classList.add('lv-row');
+        if (d.toDateString() === new Date().toDateString()) card.classList.add('lv-now');
+        card.insertAdjacentHTML('afterbegin', `<div class="lv-date"><b>${d.getDate()}</b>${d.toLocaleDateString('he-IL', { weekday: 'short' })}</div>`);
+        const meta = $('.metadata', card);
+        if (meta && meta.firstChild) meta.firstChild.textContent = emoji ? '' : d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+        const body = $('.body-text', card);   // never edit its contents: main.js saves it back
+        if (body) bidi(body);
+        if (body) requestAnimationFrame(() => body.classList.toggle('lv-long', body.scrollHeight > body.clientHeight + 4));
+    }
+
+    function boot() {
+        ['journal-feed', 'entries-for-date-view'].forEach((id) => {
+            const el = document.getElementById(id);
+            const run = () => el.querySelectorAll('.journal-card').forEach(row);
+            new MutationObserver(run).observe(el, { childList: true });
+            run();
+        });
+
+        const composer = $('#composer-view');
+        new MutationObserver(() => {
+            const ta = $('#entry-textarea'); if (!ta) return;
+            bidi(ta, !ta.isContentEditable);   // edit mode: leave saved markup untouched until typing
+            ta.addEventListener('input', () => bidi(ta));
+        }).observe(composer, { childList: true });
+
+        const list = $('#journals-list-view');
+        const today = document.createElement('h1');
+        today.className = 'lv-today';
+        const paintDate = () => {
+            const d = new Date();
+            today.innerHTML = `<small>${d.toLocaleDateString('he-IL', { weekday: 'long' })}</small>${d.toLocaleDateString('he-IL', { day: 'numeric', month: 'long' })}`;
+        };
+        paintDate();
+        list.prepend(today);
+        document.addEventListener('visibilitychange', paintDate);
+
+        themeBtn.addEventListener('click', () => {
+            const next = current() === 'dark' ? 'light' : 'dark';
+            try { localStorage.setItem('luna_theme', next); } catch (e) { /* private mode */ }
+            setTheme(next);
+        });
+
+        /* settings menu: any click outside the gear closes it */
+        const gear = $('#lv-settings'), menu = $('.lv-menu');
+        const toggle = (open) => { menu.hidden = !open; gear.setAttribute('aria-expanded', String(open)); };
+        document.addEventListener('click', (e) => toggle(!!e.target.closest('#lv-settings') && menu.hidden));
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') toggle(false); });
+
+        /* clearer back arrows (RTL) and Hebrew titles */
+        ['back-to-journals-btn', 'back-to-journals-from-insights-btn', 'back-to-timeline-from-graph-btn'].forEach((id) => {
+            document.getElementById(id).innerHTML = '<i data-lucide="chevron-right"></i>';
+        });
+        $('.graph-title').textContent = 'גרף משקל';
+        icons();
+
+        const view = $('#timeline-view');
+        let last = 0;
+        view.addEventListener('scroll', () => {
+            const y = view.scrollTop, fab = $('#fab');
+            if (Math.abs(y - last) < 8) return;
+            fab.classList.toggle('lv-compact', y > last && y > 80);
+            last = y;
+        }, { passive: true });
+        $('#fab').setAttribute('aria-label', 'רגע חדש');
+        $('#fab').innerHTML = '<i data-lucide="feather"></i>';
+        icons();
+        daily(); insights();
+    }
+    /* question of the day (main.js picks it by date) */
+    const journals = () => (window.appData && window.appData.journals) || [];
+    const diary = () => journals().find((j) => j.type === 'questions_365');
+    const onShow = (el, fn) => new MutationObserver(() => { if (el.style.display === 'block') fn(); }).observe(el, { attributes: true, attributeFilter: ['style'] });
+    const onKids = (el, fn) => el && new MutationObserver(fn).observe(el, { childList: true });
+
+    const diary365 = () => diary() || journals().find((j) => j.type !== 'folder' && /365/.test(j.name));
+    const question = () => window.lunaDailyQuestion();
+    function paintHome() {
+        const today = $('.lv-today'), card = $('#lv-question');
+        const mems = [...document.querySelectorAll('.luna-memory-card')];
+        let hint = $('.lv-past');
+        if (today && mems.length && !hint) {
+            today.append(hint = document.createElement('button'));
+            hint.className = 'lv-past';
+            hint.innerHTML = '<i data-lucide="history"></i>ביום הזה';
+            hint.addEventListener('click', past);
+            icons();
+        } else if (hint && !mems.length) hint.remove();
+        if (!card || !window.appData.currentUser) return;
+        card.hidden = !journals().length;
+        const j = diary365();
+        const done = j && Object.values(j.entries || {}).some((e) => new Date(e.date).toDateString() === new Date().toDateString());
+        $('p', card).textContent = j ? question() : 'שאלה אחת ביום, שנה שלמה.';
+        $('span', card).textContent = !j ? 'יצירת יומן 365' : done ? 'נענתה היום ✓' : '';
+    }
+    function answer() {
+        const j = diary365();
+        if (!j) {
+            window.openNewJournalModal();
+            $('#new-journal-name-input').value = '365';
+            $('#new-journal-type-select').value = 'questions_365';
+            $('#create-new-journal-btn').click();
+            return;
+        }
+        const q = question();
+        window.showTimelineView(j.id); $('#fab').click();
+        if (j.type !== 'questions_365') {
+            $('#entry-textarea').innerHTML = '<div class="question-item"><div class="question-text"></div><div class="answer-text" contenteditable="true"></div></div><div><br></div>';
+            $('#entry-textarea .question-text').textContent = q;
+        }
+        const field = $('#entry-textarea .answer-text'); if (field) field.focus();
+    }
+    function past() {
+        const root = document.createElement('div');
+        root.className = 'luna-sheet-root';
+        root.innerHTML = '<div class="luna-sheet-scrim"></div><div class="luna-sheet lv-sheet" role="dialog" aria-label="ביום הזה"><h3>ביום הזה</h3></div>';
+        root.firstChild.addEventListener('click', () => root.remove());
+        document.querySelectorAll('.luna-memory-card').forEach((card) => {
+            const j = journals().find((x) => x.id === card.dataset.journalId), e = j && j.entries && j.entries[card.dataset.id];
+            if (!e) return;
+            const item = document.createElement('button');
+            item.innerHTML = '<b></b><span></span>';
+            item.firstChild.textContent = new Date(e.date).getFullYear();
+            item.lastChild.textContent = $('.body-text', card).textContent;
+            bidi(item.lastChild);
+            item.addEventListener('click', () => { root.remove(); card.click(); });
+            root.lastChild.append(item);
+        });
+        document.body.append(root);
+    }
+    function daily() {
+        const card = document.createElement('button');
+        card.id = 'lv-question'; card.type = 'button'; card.hidden = true;
+        card.innerHTML = '<p></p><span></span><i data-lucide="feather"></i>';
+        card.addEventListener('click', answer);
+        $('#journals-list-view').append(card);
+        icons();
+        // the streak panel opens Insights (through the stats strip, which main.js already wires up)
+        const openInsights = (e) => {
+            if (!e.target.closest('.luna-streak') || (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ')) return;
+            e.preventDefault();
+            const widget = $('.insights-widget'); if (widget) widget.click();
+        };
+        document.addEventListener('click', openInsights);
+        document.addEventListener('keydown', openInsights);
+        const run = () => queueMicrotask(paintHome);
+        onKids($('#luna-home-extras'), run);
+        onKids($('#insights-widget-container'), run);
+        onShow($('#journals-list-view'), run);
+        document.addEventListener('visibilitychange', run);
+        run();
+    }
+
+    /* Insights: three fixed tabs and one chart, nothing reflows */
+    const METRICS = [['entries', 'Entries'], ['days', 'Days'], ['words', 'Words']];
+    let metric = 'entries', year = 'all', box;
+    function collect() {
+        const make = () => ({ entries: 0, words: 0, days: new Set() });
+        const total = make(), months = Array.from({ length: 12 }, make), years = new Set([new Date().getFullYear()]);
+        journals().forEach((j) => Object.values(j.entries || {}).forEach((e) => {
+            const d = new Date(e.date); if (isNaN(d)) return;
+            years.add(d.getFullYear());
+            if (year !== 'all' && d.getFullYear() !== year) return;
+            const words = String(e.text || '').replace(/<[^>]*>|&nbsp;/g, ' ').trim().split(/\s+/).filter(Boolean).length;
+            [total, months[d.getMonth()]].forEach((b) => { b.entries++; b.words += words; b.days.add(d.toDateString()); });
+        }));
+        return { total, months, years: [...years].sort((a, b) => b - a) };
+    }
+    const val = (b) => metric === 'days' ? b.days.size : b[metric];
+    function draw() {
+        if (!box) return;
+        const { total, months, years } = collect();
+        const values = months.map(val), max = Math.max(1, ...values), best = values.indexOf(Math.max(...values));
+        box.style.setProperty('--tab', METRICS.findIndex((m) => m[0] === metric));
+        METRICS.forEach(([k]) => {
+            const b = $(`[data-m=${k}]`, box);
+            b.setAttribute('aria-pressed', k === metric);
+            $('b', b).textContent = (k === 'days' ? total.days.size : total[k]).toLocaleString('en-US');
+        });
+        $('.lv-years', box).innerHTML = ['all', ...years].map((y) => `<button data-y="${y}" aria-pressed="${y === year}">${y === 'all' ? 'All time' : y}</button>`).join('');
+        $('.lv-best', box).textContent = values[best] ? `Strongest month: ${new Date(2026, best).toLocaleString('en-US', { month: 'long' })} (${values[best].toLocaleString('en-US')})` : 'Nothing written here yet';
+        box.querySelectorAll('.lv-bars i').forEach((bar, i) => {
+            bar.style.setProperty('--h', values[i] / max);
+            bar.classList.toggle('top', i === best && values[i] > 0);
+        });
+    }
+    function insights() {
+        const view = $('#insights-view');
+        box = document.createElement('section');
+        box.className = 'lv-ins'; box.dir = 'ltr';
+        box.innerHTML = `<div class="lv-tabs">${METRICS.map(([k, l]) => `<button data-m="${k}"><b></b>${l}</button>`).join('')}</div>
+            <div class="lv-years"></div><div class="lv-bars">${[...'JFMAMJJASOND'].map((m) => `<span><i></i>${m}</span>`).join('')}</div><p class="lv-best"></p>`;
+        $('.insights-main-stats').before(box);
+        box.addEventListener('click', (e) => {
+            const b = e.target.closest('button'); if (!b) return;
+            if (b.dataset.m) metric = b.dataset.m; else year = b.dataset.y === 'all' ? 'all' : +b.dataset.y;
+            draw();
+        });
+        onShow(view, () => {            // bars grow each time the screen opens
+            box.classList.add('lv-zero'); draw();
+            requestAnimationFrame(() => requestAnimationFrame(() => box.classList.remove('lv-zero')));
+        });
+        onKids($('#insights-widget-container'), () => { if (view.style.display === 'block') draw(); });
+    }
+    document.addEventListener('DOMContentLoaded', boot);
+})();
