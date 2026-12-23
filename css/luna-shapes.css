@@ -1,11 +1,65 @@
-/* Luna shapes: a few moon-drop accents. Everything else keeps its own quiet corners.
-   Load after luna-polish.css. */
+/* Luna shapes + interaction polish. Loads last (after luna-polish.css). */
 
-/* home: today's question */
-#lv-question { border-radius: 20px 2px 20px 2px; }
+:root{
+  --ease-out:cubic-bezier(.23,1,.32,1);
+  --ease-drawer:cubic-bezier(.32,.72,0,1);
+}
 
-/* diary: the date drop */
+/* ---------- shapes ---------- */
+#lv-question{border-radius:20px 2px 20px 2px}
 .lv-row>.lv-date{border-radius:26px 8px 26px 26px}
-
-/* insights: the summary panel */
 .lv-ins{border-radius:40px 28px 28px 28px}
+
+/* ---------- type (Heebo) ---------- */
+#main-title,.lv-today,.modal-content h2{text-wrap:balance}
+#lv-question p,.question-text{text-wrap:pretty}
+.lv-date b,.lv-tabs b,.lv-count,.stat-item .count,.insights-widget .count,.luna-chip .n,.luna-wordcount,.calendar-day{font-variant-numeric:tabular-nums}
+
+/* ---------- press feedback ---------- */
+button{transition:transform .16s var(--ease-out),background-color .16s ease,color .16s ease,opacity .16s ease}
+button:active{transform:scale(.97)}
+.journal-list-item,.luna-card.luna-streak,.emotion-day-card,.stat-item,.insights-widget{transition:transform .16s var(--ease-out)}
+#journals-list-view:not(.edit-mode) .journal-list-item:active,
+.luna-card.luna-streak:active,.insights-widget:active,#lv-question:active{transform:scale(.98)}
+.emotion-day-card:active{transform:scale(.95)}
+.journal-card.lv-row{transition:background-color .16s ease}
+.journal-card.lv-row:active{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.pin-key{transition:transform .12s var(--ease-out),background-color .12s ease,color .12s ease}
+.pin-key.active{transform:scale(.95)}
+
+/* ---------- touch targets ---------- */
+.luna-chip,.lv-years button,.year-selector-tab{min-height:40px}
+.composer-header button,.lv-past{min-height:44px}
+#delete-entry-btn{margin-inline-start:20px} /* keep delete away from the other tools */
+
+/* ---------- composer: rises in, leaves faster ---------- */
+#composer-view{translate:0 24px;transition:opacity .18s ease,translate .2s var(--ease-out),visibility .2s}
+#composer-view.visible{translate:none;transition:opacity .2s ease,translate .32s var(--ease-drawer),visibility 0s}
+
+/* ---------- modals + bottom sheets ---------- */
+.modal-overlay,.luna-sheet-scrim{transition:opacity .2s ease}
+.modal-content,.luna-sheet{transition:translate .3s var(--ease-drawer)}
+@starting-style{
+  .modal-overlay,.luna-sheet-scrim{opacity:0}
+  .modal-content,.luna-sheet{translate:0 100%}
+}
+
+/* ---------- toast ---------- */
+.toast-message{translate:0 12px;transition:opacity .2s ease,translate .25s var(--ease-out)}
+.toast-message.show{translate:0 0}
+
+/* ---------- insights bars ---------- */
+.lv-bars i{transition:height .35s var(--ease-out)}
+
+/* ---------- splash: seen on every launch, so keep it short ---------- */
+#splash-screen-overlay .logo-container{animation:lv-appear .25s var(--ease-out) both}
+#splash-screen-overlay .logo-container::after{animation:lv-eclipse .55s .05s var(--ease-drawer) both}
+#splash-screen-overlay .splash-title{animation:lv-reveal .4s .2s var(--ease-out) both}
+#splash-screen-overlay .splash-subtitle{animation:lv-word .3s .3s var(--ease-out) both}
+
+/* ---------- reduced motion: fades stay, movement goes ---------- */
+@media (prefers-reduced-motion:reduce){
+  #composer-view,.modal-content,.luna-sheet,.toast-message{translate:none!important}
+  button:active,.pin-key.active,.journal-list-item:active,.luna-card:active,.insights-widget:active,#lv-question:active{transform:none!important}
+  .lv-bars i{transition:none}
+}
