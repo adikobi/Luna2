@@ -1925,15 +1925,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     showAllEntriesBtn.addEventListener('click', showAllEntriesView);
 
-    // Search across all journals from the home screen
-    document.getElementById('home-search-btn').addEventListener('click', () => {
-        showAllEntriesView();
-        mainTitle.textContent = 'חיפוש';
-        searchInput.value = '';
-        document.querySelector('.search-bar-container').classList.add('visible');
-        searchInput.focus();
-    });
-
     backupBtn.addEventListener('click', () => {
         if (!appData.currentUser) {
             alert("Please log in to create a backup.");
