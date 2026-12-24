@@ -655,6 +655,7 @@
         if (hint && !any) hint.remove();
         else if (hint) { hint.innerHTML = `<i data-lucide="history"></i>${mems.length ? 'ביום הזה' : 'מהעבר'}`; icons(); }
         if (!card || !window.appData.currentUser) return;
+        setTimeout(nudge, 900);
         card.hidden = !journals().length;
         const j = diary365();
         $('p', card).textContent = j ? question() : 'שאלה אחת ביום, שנה שלמה.';
@@ -678,8 +679,11 @@
         const field = $('#entry-textarea .answer-text'); if (field) field.focus();
     }
     const plain = (html) => (new DOMParser().parseFromString(String(html || '').replace(/<(br|\/div|\/p)[^>]*>/gi, ' $&'), 'text/html').body.textContent || '').replace(/\s+/g, ' ').trim();
+    const lines = (html) => (new DOMParser().parseFromString(String(html || '').replace(/[\r\n]+/g, ' ').replace(/<br[^>]*>|<(?=(div|p|li)\b)/gi, (m) => (m === '<' ? '\n<' : '\n')), 'text/html').body.textContent || '')
+        .replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    window.lunaLines = lines;
     const pool = () => journals().filter((j) => !['graph', 'emotion', 'folder', 'template'].includes(j.type))
-        .flatMap((j) => Object.entries(j.entries || {}).map(([id, e]) => ({ id, journalId: j.id, name: j.name, date: new Date(e.date), text: plain(e.text) })))
+        .flatMap((j) => Object.entries(j.entries || {}).map(([id, e]) => ({ id, journalId: j.id, name: j.name, date: new Date(e.date), text: lines(e.text) })))
         .filter((e) => Date.now() - e.date > 7 * 864e5 && e.text);
     function past() {
         const now = new Date(), all = pool();
@@ -744,6 +748,33 @@
         mix.hidden = all.length < 2 && !onDay.length;
         document.body.append(root);
         icons();
+    }
+    /* evening nudge: once a day, only if nothing was written yet */
+    function nudge() {
+        const now = new Date(), today = now.toDateString();
+        let seen; try { seen = localStorage.getItem('luna_nudge'); } catch (e) { return; }
+        if (now.getHours() < 19 || seen === today || !journals().length || !window.appData.currentUser) return;
+        if ($('#journals-list-view').style.display !== 'block' || $('#composer-view').classList.contains('visible') || $('.luna-sheet-root, .lv-fade')) return;
+        const pad = (n) => String(n).padStart(2, '0');
+        const key = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+        if (journals().some((j) => (j.emojis && j.emojis[key]) || Object.values(j.entries || {}).some((e) => new Date(e.date).toDateString() === today))) return;
+        localStorage.setItem('luna_nudge', today);
+        const root = document.createElement('div');
+        root.className = 'luna-sheet-root';
+        root.innerHTML = `<div class="luna-sheet-scrim"></div><div class="luna-sheet lv-nudge" role="dialog" aria-modal="true" aria-labelledby="lv-nudge-title">
+            <i class="lv-moon" aria-hidden="true"></i><h3 id="lv-nudge-title">הירח כבר עלה</h3><p>היום עוד לא השאיר כאן מילים. שורה אחת לפני שהוא נגמר?</p>
+            <button type="button" data-a="write">להשאיר שורה</button><button type="button" data-a="later">לא הלילה</button></div>`;
+        root.addEventListener('click', (e) => {
+            const a = e.target.closest('[data-a]')?.dataset.a;
+            if (a === 'write') {
+                root.remove();
+                const home = journals().filter((j) => !j.type || j.type === 'default');
+                const target = home.find((j) => j.name === 'מחשבות') || home[0];
+                if (!target) return answer();
+                window.showTimelineView(target.id); $('#fab').click();
+            } else if (a === 'later' || e.target === root.firstChild) window.lunaClose(root);
+        });
+        document.body.append(root);
     }
     function daily() {
         const card = document.createElement('div');
@@ -844,7 +875,7 @@
         const old = journals().flatMap((j) => Object.values(j.entries || {})).map((e) => {
             const doc = new DOMParser().parseFromString(e.text || '', 'text/html');
             const q = doc.querySelector('.question-text'), a = doc.querySelector('.answer-text');
-            return q && a && q.textContent.trim() === question && a.textContent.trim() ? { date: new Date(e.date), answer: a.textContent.trim() } : null;
+            return q && a && q.textContent.trim() === question && a.textContent.trim() ? { date: new Date(e.date), answer: window.lunaLines(a.innerHTML) } : null;
         }).filter(Boolean).sort((a, b) => b.date - a.date)[0];
         if (!old) return;
         const root = document.createElement('div');
