@@ -890,15 +890,17 @@
     'use strict';
     const EASE = 'cubic-bezier(.23,1,.32,1)';
 
-    /* the letters come loose one by one and thin out into air, then the dark lifts */
+    const tint = (color) => { const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = color; };
+
+    /* page and letters leave together: the dark thins into home while each letter swells, blurs and is gone */
     async function evaporate(root, area) {
-        const r = area.getBoundingClientRect();
+        const r = area.getBoundingClientRect(), scrolled = area.scrollTop;
         const ghost = document.createElement('div');
         ghost.className = 'lv-ghost';
         ghost.dir = /[\u0590-\u05FF]/.test(area.value) ? 'rtl' : 'ltr';
         ghost.setAttribute('aria-hidden', 'true');
-        ghost.style.cssText = `top:${r.top}px;left:${r.left}px;width:${r.width}px;height:${r.height}px`;
-        const byLetter = area.value.length <= 320;   // long pages drift word by word, to stay smooth
+        ghost.style.cssText = `top:${r.top}px;left:${r.left}px;width:${r.width}px`;
+        const byLetter = area.value.length <= 320;   // long pages go word by word, to stay smooth
         const bits = [];
         area.value.split(/(\s+)/).forEach((part) => {
             if (!part.trim()) return ghost.append(part);
@@ -912,20 +914,34 @@
             ghost.append(word);
         });
         root.append(ghost);
-        ghost.scrollTop = area.scrollTop;
+        // show only what was on screen
+        const shown = bits.filter((bit) => {
+            const top = bit.parentElement.offsetTop - scrolled;
+            const on = top > -10 && top < r.height - 10;
+            if (!on) bit.style.visibility = 'hidden';
+            return on;
+        });
+        ghost.style.marginTop = `${-scrolled}px`;
         area.style.visibility = 'hidden';
-        root.querySelectorAll('button').forEach((b) => b.animate({ opacity: [1, 0] }, { duration: 500, fill: 'forwards' }));
+        root.querySelectorAll('button').forEach((b) => b.animate({ opacity: [1, 0] }, { duration: 250, fill: 'forwards' }));
+        setTimeout(() => tint('#F6F5EF'), 1100);
 
         const rand = (a, b) => a + Math.random() * (b - a);
-        bits.forEach((bit) => {
-            const x = rand(-34, 10), y = rand(-70, -18), turn = rand(-14, 14);
+        shown.forEach((bit) => {
+            const x = rand(-40, 24), y = rand(-90, -30), turn = rand(-12, 12), size = rand(2, 2.8);
             bit.animate([
                 { opacity: 1, filter: 'blur(0px)', transform: 'none' },
-                { opacity: .55, filter: 'blur(1px)', transform: `translate(${x * .2}px,${y * .2}px) rotate(${turn * .3}deg)`, offset: .4 },
-                { opacity: 0, filter: 'blur(7px)', transform: `translate(${x}px,${y}px) rotate(${turn}deg)` }
-            ], { duration: rand(1900, 3000), delay: rand(150, 1900), easing: 'cubic-bezier(.45,.05,.55,.95)', fill: 'both' });
+                { opacity: .85, filter: 'blur(.5px)', transform: `translate(${x * .25}px,${y * .25}px) rotate(${turn * .4}deg) scale(1.45)`, offset: .4 },
+                { opacity: 0, filter: 'blur(9px)', transform: `translate(${x}px,${y}px) rotate(${turn}deg) scale(${size})` }
+            ], { duration: rand(1100, 1600), delay: rand(0, 700), easing: 'cubic-bezier(.4,.1,.6,1)', fill: 'both' });
         });
-        await root.animate({ opacity: [1, 0] }, { duration: 1500, delay: 3600, easing: 'ease-in-out', fill: 'forwards' }).finished;
+        // light ink on the dark page turns to wine as the page turns light
+        ghost.animate({ color: ['#F6F5EF', '#452829'] }, { duration: 800, delay: 500, easing: 'ease-in-out', fill: 'forwards' });
+        await root.animate([
+            { backgroundColor: 'rgba(0,0,0,1)', backdropFilter: 'blur(22px)', webkitBackdropFilter: 'blur(22px)' },
+            { backgroundColor: 'rgba(0,0,0,0)', backdropFilter: 'blur(0px)', webkitBackdropFilter: 'blur(0px)' }
+        ], { duration: 2000, delay: 200, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'forwards' }).finished;
+        await Promise.all(ghost.getAnimations({ subtree: true }).map((a) => a.finished));
         root.remove();
     }
 
@@ -936,14 +952,15 @@
             <textarea dir="auto" placeholder="מה מכביד עליך? זה לא יישמר." autocomplete="off"></textarea>
             <div><button type="button" data-a="release">לשחרר</button><button type="button" data-a="keep" hidden>לשמור ביומן</button></div>`;
         document.body.append(root);
+        tint('#000000');
         const area = root.querySelector('textarea');
         area.value = text;
         root.querySelector('[data-a=keep]').hidden = !text;
         area.focus();
         root.addEventListener('click', (e) => {
             const a = e.target.closest('button')?.dataset.a;
-            if (a === 'close') root.remove();
-            if (a === 'keep' && area.value.trim()) { window.lunaKeep(area.value.trim()); root.remove(); }
+            if (a === 'close') { tint('#F6F5EF'); root.remove(); }
+            if (a === 'keep' && area.value.trim()) { window.lunaKeep(area.value.trim()); tint('#F6F5EF'); root.remove(); }
             if (a === 'release' && area.value.trim()) release(root, area);
         });
     }
@@ -963,7 +980,7 @@
             note.querySelector('button').onclick = () => { clearTimeout(timer); note.remove(); open(text); };
         };
         if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            root.animate({ opacity: [1, 0] }, { duration: 400, easing: EASE }).onfinish = () => { root.remove(); after(); };
+            root.animate({ opacity: [1, 0] }, { duration: 400, easing: EASE }).onfinish = () => { tint('#F6F5EF'); root.remove(); after(); };
             return;
         }
         // wait a moment for the keyboard to close, so the sheet is full height
