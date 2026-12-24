@@ -1,21 +1,15 @@
 {
   "rules": {
     "users": {
-      ".read": "true",
       "$uid": {
-        ".write": "auth != null && auth.uid == $uid",
-        "journals": {
-          ".read": "auth != null && auth.uid == $uid",
-          ".write": "auth != null && auth.uid == $uid"
-        },
-        "journals_backup": {
-            ".read": "auth != null && auth.uid == $uid",
-            ".write": "auth != null && auth.uid == $uid"
-        },
-        "profile": {
-            ".read": "true"
-
-        }
+        ".read": "auth != null && auth.uid == $uid",
+        ".write": "auth != null && auth.uid == $uid"
+      }
+    },
+    "usernames": {
+      "$name": {
+        ".read": true,
+        ".write": "auth != null && (!data.exists() || data.child('uid').val() == auth.uid) && newData.child('uid').val() == auth.uid"
       }
     }
   }
