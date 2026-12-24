@@ -819,7 +819,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // the whole card is the drag surface, so the finger needn't cover the line
         box.onpointerdown = (e) => { e.preventDefault(); box.setPointerCapture(e.pointerId); held = null; scrub(e); };
         box.onpointermove = (e) => { if (box.hasPointerCapture(e.pointerId)) scrub(e); };
-        box.onpointerup = box.onpointercancel = () => { held = null; show(last, false); };
+        box.onpointerup = box.onpointercancel = () => { held = null; }; // stay where the finger left off
         show(last, false);
     }
 
