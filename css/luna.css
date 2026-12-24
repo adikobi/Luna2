@@ -425,7 +425,7 @@ body:not([data-luna-view=timeline]) #fab{display:none!important}
 #journals-list-view.edit-mode>main::before{content:"גררו מהידית לשינוי הסדר"}
 
 /* vanishing page */
-.lv-ghost{position:fixed;overflow:hidden;font-size:22px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;text-align:start}
+.lv-ghost{position:fixed;pointer-events:none;color:#F6F5EF;font-size:22px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;text-align:start}
 .lv-ghost .lv-word{display:inline-block}
 .lv-ghost .lv-word>span{display:inline-block}
 .lv-released{position:fixed;z-index:3700;left:50%;translate:-50%;bottom:calc(98px + var(--sb));display:flex;align-items:center;gap:14px;padding:6px 6px 6px 6px;padding-inline-start:20px;border-radius:99px;background:#000;color:#F6F5EF;white-space:nowrap;transition:opacity .3s,translate .3s cubic-bezier(.23,1,.32,1)}
@@ -470,3 +470,6 @@ body:not([data-luna-view=timeline]) #fab{display:none!important}
 .lv-sheet header .lv-mix[hidden]{display:none}
 .lv-mix svg{width:20px;height:20px}
 .lv-moments{min-height:11em}
+
+/* top strip: hides scrolling content only, every full-screen layer covers it */
+body::before{z-index:950}
