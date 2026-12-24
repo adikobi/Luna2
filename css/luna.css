@@ -473,3 +473,21 @@ body:not([data-luna-view=timeline]) #fab{display:none!important}
 
 /* top strip: hides scrolling content only, every full-screen layer covers it */
 body::before{z-index:950}
+
+/* keep the writer's line breaks */
+.lv-sheet span,.lv-then p{white-space:pre-line}
+
+/* weight graph: drag anywhere on the card */
+#weight-chart{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:ew-resize}
+#weight-chart svg{touch-action:none}
+#weight-chart .pick{transition:r .15s ease}
+.lv-w-head span{min-height:3em}
+
+/* evening nudge */
+.lv-nudge{text-align:center}
+.lv-nudge .lv-moon{display:block;width:56px;height:56px;margin:4px auto 14px;background:#452829;-webkit-mask:var(--crescent) center/contain no-repeat;mask:var(--crescent) center/contain no-repeat}
+.lv-nudge h3{font-size:26px;font-weight:800;letter-spacing:-.02em}
+.lv-nudge p{margin:6px auto 20px;max-width:26ch;color:#5d5850}
+.lv-nudge button{display:block;width:100%;padding:15px;border-radius:99px;font-weight:700}
+.lv-nudge [data-a=write]{background:#452829;color:#F6F5EF}
+.lv-nudge [data-a=later]{margin-top:4px;font-weight:400;color:#5d5850}
