@@ -360,37 +360,36 @@ document.addEventListener('DOMContentLoaded', () => {
         return newBody.innerHTML;
     }
 
+    // http(s):// or www., without the punctuation that ends a sentence
+    const URL_RE = /(?:https?:\/\/|www\.)[^\s<]*[^\s<.,;:!?)\]"']/gi;
+
+    // Wraps URLs in <a>. While typing (caret given) the URL under the caret is left alone.
+    function linkNodes(root, sel = null, pasted = false) {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [];
+        while (walker.nextNode()) if (!walker.currentNode.parentElement?.closest('a,button')) nodes.push(walker.currentNode);
+        nodes.forEach((node) => {
+            [...node.data.matchAll(URL_RE)].reverse().forEach((match) => {
+                const start = match.index, end = start + match[0].length;
+                const here = sel && sel.anchorNode === node, caret = here ? sel.anchorOffset : 0;
+                if (here && !pasted && caret > start && caret <= end) return;
+                const tail = node.splitText(end), link = node.splitText(start), a = document.createElement('a');
+                a.href = /^www\./i.test(match[0]) ? `https://${match[0]}` : match[0];
+                a.target = '_blank';
+                a.rel = 'noopener';
+                link.replaceWith(a);
+                a.append(link);
+                if (here && caret >= end) {
+                    if (pasted && !tail.length) tail.data = '\u00a0';
+                    sel.collapse(tail, Math.min(tail.length, pasted && caret === end ? 1 : caret - end));
+                }
+            });
+        });
+    }
+
     function linkifyHtml(html) {
         const div = document.createElement('div');
         div.innerHTML = html;
-
-        function traverseAndLinkify(node) {
-            if (node.nodeType === Node.TEXT_NODE) {
-                const text = node.textContent;
-                const urlRegex = /(https?:\/\/[^\s]+)/g;
-                if (urlRegex.test(text)) {
-                    const fragment = document.createDocumentFragment();
-                    let lastIdx = 0;
-                    text.replace(urlRegex, (match, url, idx) => {
-                        fragment.appendChild(document.createTextNode(text.slice(lastIdx, idx)));
-                        const a = document.createElement('a');
-                        a.href = url;
-                        a.target = '_blank';
-                        a.textContent = url;
-                        fragment.appendChild(a);
-                        lastIdx = idx + match.length;
-                    });
-                    fragment.appendChild(document.createTextNode(text.slice(lastIdx)));
-                    node.parentNode.replaceChild(fragment, node);
-                }
-            } else if (node.nodeType === Node.ELEMENT_NODE) {
-                if (node.tagName !== 'A' && node.tagName !== 'BUTTON' && node.tagName !== 'INPUT') {
-                    Array.from(node.childNodes).forEach(traverseAndLinkify);
-                }
-            }
-        }
-
-        traverseAndLinkify(div);
+        linkNodes(div);
         return div.innerHTML;
     }
 
@@ -776,7 +775,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const points = data.map(d => ({ ...d, t: (avg = avg === undefined ? d.y : avg + 0.25 * (d.y - avg)) })).filter(d => d.x >= from);
         if (!points.length) { box.innerHTML = '<p class="lv-w-empty">אין שקילות בטווח הזה</p>'; return; }
 
-        const W = 340, H = 220, P = 12;
+        const W = 340, H = 290, P = 14;
         const ys = points.flatMap(p => [p.y, p.t]);
         const min = Math.min(...ys) - 0.3, max = Math.max(...ys) + 0.3;
         const t0 = +points[0].x, span = (+points[points.length - 1].x - t0) || 1;
@@ -798,19 +797,29 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const svg = box.querySelector('svg'), rule = svg.querySelector('line'), pick = svg.querySelector('.pick');
         const show = (p, scrubbing) => {
+            const i = points.indexOf(p), step = i > 0 ? p.y - points[i - 1].y : 0;
             box.querySelector('b').textContent = p.y.toFixed(1);
-            box.querySelector('.lv-w-head span').textContent = scrubbing ? day(p.x) : summary;
+            box.querySelector('.lv-w-head span').textContent = scrubbing
+                ? `${day(p.x)}${Math.abs(step) >= 0.05 ? ` · ${Math.abs(step).toFixed(1)} ק״ג ${step > 0 ? 'יותר' : 'פחות'} מהשקילה הקודמת` : ''}`
+                : summary;
             pick.setAttribute('cx', X(p)); pick.setAttribute('cy', Y(p.y));
+            pick.setAttribute('r', scrubbing ? 9 : 6);
             rule.setAttribute('x1', X(p)); rule.setAttribute('x2', X(p));
             rule.toggleAttribute('hidden', !scrubbing);
         };
         const last = points[points.length - 1];
+        let held = null;
         const scrub = (e) => {
             const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W;
-            show(points.reduce((a, b) => Math.abs(X(b) - x) < Math.abs(X(a) - x) ? b : a), true);
+            const next = points.reduce((a, b) => Math.abs(X(b) - x) < Math.abs(X(a) - x) ? b : a);
+            if (next === held) return;
+            if (held && navigator.vibrate) navigator.vibrate(4);
+            show(held = next, true);
         };
-        svg.onpointerdown = (e) => { svg.setPointerCapture(e.pointerId); scrub(e); };
-        svg.onpointermove = (e) => { if (svg.hasPointerCapture(e.pointerId)) scrub(e); };
+        // the whole card is the drag surface, so the finger needn't cover the line
+        box.onpointerdown = (e) => { e.preventDefault(); box.setPointerCapture(e.pointerId); held = null; scrub(e); };
+        box.onpointermove = (e) => { if (box.hasPointerCapture(e.pointerId)) scrub(e); };
+        box.onpointerup = box.onpointercancel = () => { held = null; show(last, false); };
         show(last, false);
     }
 
@@ -1081,7 +1090,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
 
                 const title = titleInput.value;
-                const bodyHtml = textInput.innerHTML;
+                const bodyHtml = linkifyHtml(textInput.innerHTML);
                 const dateValue = dateInput.value;
 
                 if (bodyHtml.trim() === '' && title.trim() === '') return;
@@ -1194,54 +1203,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 document.getElementById('image-upload-input').click();
             });
 
-            // Live Link Detection
+            // Live links: after a space, a new line or a paste
             textInput.addEventListener('input', (e) => {
-                // We check on input to handle space, enter, or paste that results in a URL
-                if (e.data === ' ' || e.inputType === 'insertParagraph' || e.inputType === 'insertLineBreak') {
-                    const selection = window.getSelection();
-                    if (!selection.rangeCount) return;
-                    const range = selection.getRangeAt(0);
-                    const node = range.startContainer;
-
-                    // Only check text nodes
-                    if (node.nodeType === Node.TEXT_NODE) {
-                        const text = node.textContent;
-                        // Regex to find a URL at the end of the text (before the space we just typed)
-                        // This is a simple heuristic: http/https + non-whitespace, ending before the cursor
-                        const match = text.match(/(https?:\/\/[^\s]+)\s$/);
-
-                        if (match) {
-                            const url = match[1];
-                            const startOffset = match.index;
-                            const endOffset = match.index + url.length;
-
-                            // Check if already linked (parent is A tag)
-                            if (node.parentNode.tagName === 'A') return;
-
-                            // Create a range for the URL
-                            const urlRange = document.createRange();
-                            urlRange.setStart(node, startOffset);
-                            urlRange.setEnd(node, endOffset);
-
-                            // Select it
-                            selection.removeAllRanges();
-                            selection.addRange(urlRange);
-
-                            // Linkify
-                            document.execCommand('createLink', false, url);
-
-                            // The execCommand might split the text node. We need to reset the cursor to the end.
-                            // However, 'createLink' usually keeps selection on the link.
-                            // We want to move cursor AFTER the link + the space.
-
-                            selection.collapseToEnd();
-                            // Ensure the space is preserved and we are out of the anchor?
-                            // execCommand might include the trailing space in the link if we selected it.
-                            // My regex included the space `\s$` in match[0] but `url` is match[1].
-                            // I set range end to `endOffset` which is end of URL, excluding space.
-                            // So the space is AFTER the link. Correct.
-                        }
-                    }
+                if (/\s/.test(e.data || '') || ['insertParagraph', 'insertLineBreak'].includes(e.inputType)) {
+                    linkNodes(textInput, window.getSelection());
                 }
             });
 
@@ -1268,6 +1233,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     });
                     document.execCommand('insertHTML', false, htmlToInsert);
                 }
+                setTimeout(() => linkNodes(textInput, window.getSelection(), true));
             });
 
             textInput.addEventListener('keydown', (e) => {
