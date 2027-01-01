@@ -19,23 +19,22 @@
     <link rel="preconnect" href="https://unpkg.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300..800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
-    <link rel="stylesheet" href="css/luna.css?v=12">
+    <link rel="stylesheet" href="css/luna.css?v=13">
     <!-- Firebase SDKs (v9 Compat) -->
     <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
-    <script src="js/main.js?v=12" defer></script>
+    <script src="js/main.js?v=13" defer></script>
     <script src="js/luna-ui.js?v=12" defer></script>
 </head>
 <body class="loading" ontouchstart="">
     <!-- Loading Spinner -->
-    <div class="loader" role="status" aria-label="טוען"><svg class="mark" viewBox="490 320 690 730" aria-hidden="true"><path pathLength="1" d="M875 352C720 330 590 420 540 540C500 640 505 740 540 820C560 875 600 885 635 882C670 875 690 850 690 815C690 795 682 775 668 760"/><path pathLength="1" d="M875 352C790 400 720 490 718 595C718 680 750 750 818 808"/><path pathLength="1" d="M602 530C565 575 575 640 605 700C635 770 665 820 660 885C655 950 610 1018 565 1018C520 1010 515 960 545 935C575 900 630 900 690 885C760 865 790 840 840 840C890 845 920 872 995 874C1060 875 1110 850 1155 815"/><path pathLength="1" d="M1155 815C1095 940 980 1015 850 1015C770 1015 700 985 650 943"/></svg></div>
+    <div class="loader" role="status" aria-label="טוען"><svg class="lv-moon" viewBox="490 320 690 730" aria-hidden="true"><path pathLength="1" d="M875 352C720 330 590 420 540 540C500 640 505 740 540 820C560 875 600 885 635 882C670 875 690 850 690 815C690 795 682 775 668 760"/><path pathLength="1" d="M875 352C790 400 720 490 718 595C718 680 750 750 818 808"/><path pathLength="1" d="M602 530C565 575 575 640 605 700C635 770 665 820 660 885C655 950 610 1018 565 1018C520 1010 515 960 545 935C575 900 630 900 690 885C760 865 790 840 840 840C890 845 920 872 995 874C1060 875 1110 850 1155 815"/><path pathLength="1" d="M1155 815C1095 940 980 1015 850 1015C770 1015 700 985 650 943"/></svg><div class="lv-skel" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
 
     <!-- Auth View -->
     <div id="auth-view" class="view-screen">
         <div id="auth-container">
-            <svg class="mark" viewBox="490 320 690 730" aria-hidden="true"><path pathLength="1" d="M875 352C720 330 590 420 540 540C500 640 505 740 540 820C560 875 600 885 635 882C670 875 690 850 690 815C690 795 682 775 668 760"/><path pathLength="1" d="M875 352C790 400 720 490 718 595C718 680 750 750 818 808"/><path pathLength="1" d="M602 530C565 575 575 640 605 700C635 770 665 820 660 885C655 950 610 1018 565 1018C520 1010 515 960 545 935C575 900 630 900 690 885C760 865 790 840 840 840C890 845 920 872 995 874C1060 875 1110 850 1155 815"/><path pathLength="1" d="M1155 815C1095 940 980 1015 850 1015C770 1015 700 985 650 943"/></svg>
             <h1 class="auth-title">Luna</h1>
             <div class="auth-toggle">
                 <button id="show-login-btn" class="active">כניסה</button>
@@ -113,7 +112,7 @@
     <!-- PIN View -->
     <div id="pin-view" class="view-screen" style="display: none;">
         <div class="pin-header">
-            <div class="logo-container pin-logo pulsing-logo"><svg class="mark" viewBox="490 320 690 730" aria-hidden="true"><path pathLength="1" d="M875 352C720 330 590 420 540 540C500 640 505 740 540 820C560 875 600 885 635 882C670 875 690 850 690 815C690 795 682 775 668 760"/><path pathLength="1" d="M875 352C790 400 720 490 718 595C718 680 750 750 818 808"/><path pathLength="1" d="M602 530C565 575 575 640 605 700C635 770 665 820 660 885C655 950 610 1018 565 1018C520 1010 515 960 545 935C575 900 630 900 690 885C760 865 790 840 840 840C890 845 920 872 995 874C1060 875 1110 850 1155 815"/><path pathLength="1" d="M1155 815C1095 940 980 1015 850 1015C770 1015 700 985 650 943"/></svg></div>
+            <div class="pin-moon"><svg class="lv-moon" viewBox="490 320 690 730" aria-hidden="true"><path pathLength="1" d="M875 352C720 330 590 420 540 540C500 640 505 740 540 820C560 875 600 885 635 882C670 875 690 850 690 815C690 795 682 775 668 760"/><path pathLength="1" d="M875 352C790 400 720 490 718 595C718 680 750 750 818 808"/><path pathLength="1" d="M602 530C565 575 575 640 605 700C635 770 665 820 660 885C655 950 610 1018 565 1018C520 1010 515 960 545 935C575 900 630 900 690 885C760 865 790 840 840 840C890 845 920 872 995 874C1060 875 1110 850 1155 815"/><path pathLength="1" d="M1155 815C1095 940 980 1015 850 1015C770 1015 700 985 650 943"/></svg></div>
             <h2 id="pin-greeting">ברוכים השבים</h2>
         </div>
         <div class="password-container">
@@ -175,7 +174,7 @@
 
     <!-- Empty State for Journals List (hidden by default) -->
     <div id="empty-state-container" style="display: none; text-align: center; padding: 40px 20px;">
-        <svg class="mark empty-state-icon" viewBox="490 320 690 730" aria-hidden="true"><path pathLength="1" d="M875 352C720 330 590 420 540 540C500 640 505 740 540 820C560 875 600 885 635 882C670 875 690 850 690 815C690 795 682 775 668 760"/><path pathLength="1" d="M875 352C790 400 720 490 718 595C718 680 750 750 818 808"/><path pathLength="1" d="M602 530C565 575 575 640 605 700C635 770 665 820 660 885C655 950 610 1018 565 1018C520 1010 515 960 545 935C575 900 630 900 690 885C760 865 790 840 840 840C890 845 920 872 995 874C1060 875 1110 850 1155 815"/><path pathLength="1" d="M1155 815C1095 940 980 1015 850 1015C770 1015 700 985 650 943"/></svg>
+        <i data-lucide="moon" class="empty-state-icon" style="width: 80px; height: 80px; stroke-width: 1; color: var(--color-accent-system); margin-bottom: 20px;"></i>
         <h2 style="font-size: 24px; font-weight: 700; margin-bottom: 10px;">ברוך הבא ללונה</h2>
         <p style="color: var(--color-text-secondary); margin-bottom: 30px;">זה המקום שלך להתחיל לתעד. צור את היומן הראשון שלך.</p>
         <button id="create-first-journal-btn" style="padding: 15px 30px; background-color: var(--color-accent-system); border: none; border-radius: 18px; color: var(--color-background-primary); font-size: 18px; cursor: pointer; font-family: 'Heebo', sans-serif; font-weight: 700;">צור יומן ראשון</button>
