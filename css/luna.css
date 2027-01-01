@@ -529,3 +529,8 @@ body .loader::after{content:none}
 .journal-list-item,#journals-list-view:not(.edit-mode) .journal-list-item:active{transition:transform .12s ease-out}
 #journals-list-view:not(.edit-mode) .journal-list-item:active,.header-action-btn:active,#add-journal-fab:active,.timeline-top-bar button:active,.toolbar-btn:active,.lv-swap:active,.luna-mood-btn:active{transform:scale(.97)}
 @media (prefers-reduced-motion:reduce){#journals-list-view:not(.edit-mode) .journal-list-item:active,button:active{transform:none!important}}
+
+/* Soft press: no shrinking, just a gentle dim that eases back */
+button:not(.pin-key),.journal-list-item,.luna-card,.insights-widget,.emotion-day-card,#lv-question{transition:opacity .25s ease-out!important}
+button:active,.journal-list-item:active,.luna-card:active,.insights-widget:active,.emotion-day-card:active,#lv-question:active,.pin-key.active,#journals-list-view:not(.edit-mode) .journal-list-item:active{transform:none!important}
+button:not(.pin-key):active,.journal-list-item:active,.luna-card.luna-streak:active,.insights-widget:active,.emotion-day-card:active{opacity:.75;transition-duration:.08s!important}
