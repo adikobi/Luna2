@@ -417,8 +417,6 @@ body:not([data-luna-view=timeline]) #fab{display:none!important}
 @starting-style{.lv-released{opacity:0;translate:-50% 10px}}
 
 /* motion: screens fade in, overlays get an exit, bars rise in sequence */
-:is(#journals-list-view,#timeline-view,#insights-view){transition:opacity .18s ease}
-@starting-style{:is(#journals-list-view,#timeline-view,#insights-view){opacity:0}}
 
 .modal-overlay{transition:opacity .2s ease,display .2s allow-discrete}
 .modal-overlay[style*="display: none"]{opacity:0;pointer-events:none}
@@ -520,15 +518,10 @@ body .loader::after{content:none}
 @keyframes lv-bite{0%,30%{opacity:1}100%{opacity:0;translate:10px 0}}
 .lv-saved .tick{stroke-dasharray:1 2;animation:lv-draw .3s .45s ease-out backwards}
 
-/* Short fade between list and timeline (the editor already fades) */
-#journals-list-view[style*="block"],#timeline-view[style*="block"]{animation:lv-view .2s ease-out}
-@keyframes lv-view{from{opacity:0}}
 #composer-view{transition-duration:.2s}
 @media (prefers-reduced-motion:reduce){.loader path,.pin-moon path,.lv-saved *{animation:none!important}}
 
-/* Clean transitions: one short fade, no sliding */
-#journals-list-view[style*="block"],#timeline-view[style*="block"]{animation:lv-view .16s ease-out}
-@keyframes lv-view{from{opacity:.3}}
+/* Clean transitions: screens switch at once; pop-ups and editor fade */
 #composer-view{transition:opacity .16s ease-out,visibility .16s}
 .modal-overlay{transition:opacity .16s ease-out,display .16s allow-discrete}
 .modal-content,.modal-overlay[style*="display: none"] .modal-content{translate:none}
