@@ -13,10 +13,6 @@ svg.lucide{stroke-width:1.7;width:22px;height:22px}
 a{color:var(--wine)}
 body.loading .view-screen{display:none!important}
 .view-screen{height:100dvh;overflow-y:auto;padding-top:var(--st);overscroll-behavior:contain}
-#splash-screen-overlay{position:fixed;inset:0;z-index:5900;display:flex;flex-direction:column;transition:opacity .25s,visibility .25s}
-#splash-screen-overlay.fade-out{opacity:0;visibility:hidden}
-.splash-title{font-size:84px;font-weight:800;letter-spacing:-.05em;line-height:1.1}
-.splash-subtitle{color:var(--sand);font-weight:300}
 .logo-container{position:relative;width:88px;height:88px}
 .loader{display:none;position:fixed;top:45%;font-size:0}
 body.loading .loader{display:block}
@@ -289,10 +285,6 @@ body #fab.lv-compact{padding:0;gap:0}
 .lv-best{unicode-bidi:plaintext;text-align:right}
 .body-text,#entry-textarea,.question-text,.answer-text,.journal-name,#lv-question p,.lv-sheet span,.checklist-item label{overflow-wrap:anywhere;min-width:0;text-align:start}
 a[href^=http]{direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}
-#splash-screen-overlay{background:#D6CAB6;color:#000;overflow:hidden;justify-content:flex-end;align-items:flex-start;padding:0 30px calc(56px + var(--sb,0px))}
-#splash-screen-overlay .logo-container>*{display:none}
-#splash-screen-overlay .splash-title{direction:ltr;font-size:38vw;font-weight:800;letter-spacing:-.05em;line-height:.9;text-transform:lowercase}
-#splash-screen-overlay .splash-subtitle{margin-top:14px;font-size:19px;font-weight:400;color:#000}
 @keyframes lv-word{from{opacity:0;translate:0 18px}}
 .pin-logo{width:72px;height:72px;margin:0 auto 8px;background:var(--wine);-webkit-mask:var(--crescent) center/contain no-repeat;mask:var(--crescent) center/contain no-repeat}
 .pin-logo>*{display:none}
@@ -316,21 +308,13 @@ html,body{min-height:100vh}
 :root[data-theme=dark] .luna-mood-btn:not([aria-checked=true]){background:#000;box-shadow:inset 0 0 0 1px #d6cab640}
 :root[data-theme=dark] #composer-view .composer-toolbar{background:#000;color:#F6F5EF;border:1px solid #d6cab640}
 :root[data-theme=dark] #composer-view .answer-text{border:1px solid var(--line)}
-#splash-screen-overlay .logo-container{position:absolute;box-shadow:none;background:#452829}
 .loader{box-shadow:none}
 :root[data-theme=dark] :is(#timeline-view,#composer-view) :is(.timeline-top-bar button,.composer-header button:not(#save-btn),.luna-chip:not([aria-pressed=true]),.luna-tag){background:#1C1516;color:#D6CAB6;box-shadow:inset 0 0 0 1px #d6cab633}
 .loader{overflow:hidden;width:56px;height:56px;left:calc(50% - 28px);border-radius:50%;background:var(--wine);-webkit-mask:none;mask:none;isolation:isolate}
 .loader::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--muslin);animation:lv-phase 1.8s cubic-bezier(.45,0,.55,1) infinite}
 @keyframes lv-phase{from{translate:-105%}to{translate:105%}}
-#splash-screen-overlay .logo-container{top:20vh;left:22vw;width:56vw;height:56vw;max-width:260px;max-height:260px;border-radius:50%;-webkit-mask:none;mask:none;animation:lv-appear .5s ease-out both}
-#splash-screen-overlay .logo-container::after{content:"";position:absolute;width:77.8%;height:77.8%;left:37.8%;top:-15.6%;border-radius:50%;background:#D6CAB6;animation:lv-eclipse 1.2s .2s cubic-bezier(.65,0,.35,1) both}
-#splash-screen-overlay .splash-title{padding-bottom:.08em;animation:lv-reveal .7s .7s cubic-bezier(.23,1,.32,1) both}
-#splash-screen-overlay .splash-subtitle{animation:lv-word .6s 1s both}
-@keyframes lv-appear{from{opacity:0;scale:.9}}
-@keyframes lv-eclipse{from{translate:85% -85%}}
-@keyframes lv-reveal{from{clip-path:inset(100% 0 0 0);translate:0 30px}to{clip-path:inset(0)}}
 @media (prefers-reduced-motion:reduce){
-.loader::after,#splash-screen-overlay .logo-container::after{animation:none}
+.loader::after{animation:none}
 .loader::after{translate:45% -25%}
 }
 
@@ -491,3 +475,21 @@ body::before{z-index:950}
 .lv-nudge button{display:block;width:100%;padding:15px;border-radius:99px;font-weight:700}
 .lv-nudge [data-a=write]{background:#452829;color:#F6F5EF}
 .lv-nudge [data-a=later]{margin-top:4px;font-weight:400;color:#5d5850}
+
+/* Splash: the logo draws itself */
+#splash-screen-overlay{position:fixed;inset:0;z-index:5900;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(circle at 50% 42%,#fffaf4,#fbf2e9 55%,#f3e4d5);color:#83603f;clip-path:circle(150% at 50% 42%);transition:clip-path .7s cubic-bezier(.7,0,.3,1),opacity .35s .35s,visibility 0s .7s}
+#splash-screen-overlay.fade-out{clip-path:circle(0 at 50% 42%);opacity:0;visibility:hidden}
+#splash-screen-overlay svg{width:min(70vw,340px,48dvh);animation:splash-breathe 1s 2.5s ease-in-out}
+#splash-screen-overlay mask path{fill:none;stroke:#fff;stroke-width:38;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1 2;stroke-dashoffset:1.03;animation:splash-draw 1.1s cubic-bezier(.45,.05,.35,1) forwards}
+#splash-screen-overlay .d1{animation-delay:.5s}#splash-screen-overlay .d2{animation-delay:.6s;animation-duration:1.4s}#splash-screen-overlay .d3{animation-delay:1.5s;animation-duration:.7s}
+#splash-screen-overlay mask path:nth-child(n+5){stroke-width:44;animation-duration:.5s;animation-delay:1.8s}
+#splash-screen-overlay mask path:nth-child(6){animation-delay:1.95s}#splash-screen-overlay mask path:nth-child(7){animation-delay:2.1s}#splash-screen-overlay mask path:nth-child(n+8){animation-delay:2.25s}
+#splash-screen-overlay .whole{opacity:0;animation:splash-in .3s 2.75s forwards}
+#splash-screen-overlay .splash-subtitle{margin:0;font-size:18px;font-weight:300;color:#83603f;opacity:0;animation:splash-word .8s 2.4s forwards}
+@keyframes splash-draw{to{stroke-dashoffset:0}}
+@keyframes splash-in{to{opacity:1}}
+@keyframes splash-breathe{50%{scale:1.04}}
+@keyframes splash-word{from{opacity:0;translate:0 12px}to{opacity:1;translate:0 0}}
+@media(display-mode:standalone){#splash-screen-overlay{bottom:auto;height:100vh}}
+@media(prefers-reduced-motion:reduce){#splash-screen-overlay :is(svg,.splash-subtitle,.whole,mask path){animation:none;opacity:1;stroke-dashoffset:0}}
+#splash-screen-overlay.quick :is(svg,.splash-subtitle,.whole,mask path){animation:none;opacity:1;stroke-dashoffset:0}
