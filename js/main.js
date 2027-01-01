@@ -2688,7 +2688,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // --- Auth State Change Listener ---
     // Start splash screen timer
-    const splashMinTime = new Promise(resolve => setTimeout(resolve, 700));
+    // The full logo drawing plays once per session; later reloads stay quick
+    let splashSeen = false;
+    try { splashSeen = !!sessionStorage.getItem('luna-splash'); sessionStorage.setItem('luna-splash', '1'); } catch (e) {}
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (splashSeen) document.getElementById('splash-screen-overlay')?.classList.add('quick');
+    const splashMinTime = new Promise(resolve => setTimeout(resolve, splashSeen || calm ? 700 : 3400));
     auth.onAuthStateChanged(async user => {
         hideLoadingIndicator(); // This hides the moon loader, but we now have the full splash overlay
 
@@ -2698,7 +2703,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const splashOverlay = document.getElementById('splash-screen-overlay');
         if (splashOverlay) {
             splashOverlay.classList.add('fade-out');
-            setTimeout(() => splashOverlay.remove(), 300); // Remove from DOM after fade
+            setTimeout(() => splashOverlay.remove(), 700); // Remove from DOM after fade
         }
 
         if (user) {
