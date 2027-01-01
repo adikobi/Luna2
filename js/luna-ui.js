@@ -977,12 +977,21 @@
     }
 
     function open(text = '') {
+         
         const root = document.createElement('div');
         root.className = 'lv-fade';
-        root.innerHTML = `<button type="button" data-a="close">סגירה</button>
-            <textarea dir="auto" placeholder="מה היית כותבת אם אף אחד, כולל את, לא יקרא?" autocomplete="off"></textarea>
-            <div><button type="button" data-a="release">לשחרר</button><button type="button" data-a="keep" hidden>לשמור ביומן</button></div>`;
-        document.body.append(root);
+        root.dir = 'rtl';
+        root.innerHTML = `
+            <button type="button" data-a="close">סגירה</button>
+            <textarea dir="rtl" placeholder="\u2067מה היית כותבת אם אף אחד, כולל את, לא יקרא?\u2069" autocomplete="off"></textarea>
+            <div>
+              <button type="button" data-a="release">לשחרר</button>
+              <button type="button" data-a="keep" hidden>לשמור ביומן</button>
+            </div>
+         `;
+         document.body.append(root);
+
+       
         tint('#000000');
         const area = root.querySelector('textarea');
         area.value = text;
