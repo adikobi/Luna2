@@ -413,6 +413,20 @@ document.addEventListener('DOMContentLoaded', () => {
         return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
     }
 
+    // Quiet save confirmation: the crescent closes into a circle, then a check
+    function showSaved(label) {
+        const container = document.getElementById('toast-container');
+        container.querySelector('.lv-saved')?.remove();
+        const el = document.createElement('div');
+        el.className = 'lv-saved';
+        el.setAttribute('role', 'status');
+        el.setAttribute('aria-label', label);
+        el.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle class="ring" cx="24" cy="24" r="19" pathLength="1"/><path class="bite" d="M30 7C19 13 19 35 30 41"/><path class="tick" pathLength="1" d="M15 25l6 6 12-13"/></svg><span>נשמר</span>';
+        container.appendChild(el);
+        setTimeout(() => el.classList.add('out'), 1600);
+        setTimeout(() => el.remove(), 1900);
+    }
+
     function showLoadingIndicator() {
         document.body.classList.add('loading');
     }
@@ -1110,12 +1124,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (asked && textInput.querySelector('.answer-text')?.textContent.trim()) window.lunaThen?.(asked.textContent.trim());
                     journalEntriesRef.push(entryData).then(() => {
                         dropDraft();
-                        showToast('הרשומה נשמרה בהצלחה');
+                        showSaved('הרשומה נשמרה בהצלחה');
                     });
                 } else {
                     journalEntriesRef.child(currentlyEditingEntryId).update(entryData).then(() => {
                         dropDraft();
-                        showToast('הרשומה עודכנה בהצלחה');
+                        showSaved('הרשומה עודכנה בהצלחה');
                     });
                 }
 
