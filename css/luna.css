@@ -516,9 +516,22 @@ body .loader::after{content:none}
 .modal-content,.modal-overlay[style*="display: none"] .modal-content{translate:none}
 @starting-style{.modal-overlay{opacity:0}}
 
-/* Press: a small, solid shrink. One rule for every tap target. */
-button,.journal-list-item,.luna-card,.insights-widget,.emotion-day-card,#lv-question{transition:scale .12s,background-color .2s}
-button:active:not(:disabled),.pin-key.active,.emotion-day-card:active{scale:.95}
-/* large surfaces move less so they don't feel heavy */
-#journals-list-view:not(.edit-mode) .journal-list-item:active,.luna-card.luna-streak:active,.insights-widget:active,#lv-question:active:not(:has(.lv-swap:active)){scale:.98}
+/* Press: shrink + color. Color lands instantly and fades out on release. */
+button,.journal-list-item,.luna-card,.insights-widget,.emotion-day-card,#lv-question{transition:scale .12s,background-color .35s,color .35s,box-shadow .35s,filter .35s}
+button:active:not(:disabled),.pin-key.active,.emotion-day-card:active{scale:.95;transition-duration:.12s,0s,0s,0s,0s}
+#journals-list-view:not(.edit-mode) .journal-list-item:active,.luna-card.luna-streak:active,.insights-widget:active,#lv-question:active:not(:has(.lv-swap:active)){scale:.98;filter:brightness(.93);transition-duration:.12s,0s,0s,0s,0s}
+
+/* light buttons fill with wine, like the PIN pad */
+:is(.header-action-btn,.timeline-top-bar button,.composer-header button:not(#save-btn),.toolbar-btn,.luna-chip,.luna-mood-btn,.lv-past,.lv-years button,.filter-btn,.icon-picker-btn,.weight-btn,#journals-list-done-btn,.modal-actions button:not(:last-child)):active:not(:disabled){background:color-mix(in srgb,var(--wine) 90%,var(--sand))!important;color:var(--muslin)!important}
+/* filled buttons keep their color and light up */
+:is(#add-journal-fab,#save-btn,#login-btn,#signup-btn,#create-first-journal-btn,.modal-actions button:last-child,.lv-then button,.lv-fade div button,.lv-nudge button,.lv-released button):active:not(:disabled){box-shadow:inset 0 0 0 100px #ffffff30}
+/* text-only buttons get a soft wash */
+:is(.auth-toggle button,.text-btn,#forgot-password-link,.lv-sheet button):active{background:color-mix(in srgb,var(--wine) 12%,transparent)}
+
+/* login PIN: fill, soft halo, slow fade */
+.pin-key.active,.pin-key:active{box-shadow:0 0 0 7px color-mix(in srgb,var(--wine) 18%,transparent)}
+.pin-key.delete.active,.pin-key.delete:active{background:color-mix(in srgb,var(--wine) 14%,transparent);color:var(--wine);box-shadow:none}
+.pin-dot{transition:background-color .2s,scale .25s cubic-bezier(.23,1,.32,1),box-shadow .25s}
+.pin-dot.filled{box-shadow:0 0 0 4px color-mix(in srgb,var(--wine) 18%,transparent)}
+
 @media (prefers-reduced-motion:reduce){button,.journal-list-item,.luna-card,.insights-widget,.emotion-day-card,#lv-question{transition:none}button:active:not(:disabled),.pin-key.active,.journal-list-item:active,.luna-card:active,.insights-widget:active,.emotion-day-card:active,#lv-question:active{scale:none!important}}
