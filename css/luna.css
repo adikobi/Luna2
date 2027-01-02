@@ -5,8 +5,7 @@ body{margin:0;background:var(--muslin);color:var(--ink);font:400 17px/1.5 var(--
 body::before{content:"";position:fixed;inset:0 0 auto;height:var(--st);z-index:6000}
 h1,h2,h3,p{margin:0}
 button,input,select,textarea{font:inherit;color:inherit}
-button{cursor:pointer;border:0;background:none;touch-action:manipulation;user-select:none;-webkit-user-select:none;transition:transform .14s ease-out}
-button:active{transform:scale(.95)}
+button{cursor:pointer;border:0;background:none;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 :focus-visible{outline:2px solid var(--wine);outline-offset:2px}
 [hidden],.luna-meta{display:none!important}
 svg.lucide{stroke-width:1.7;width:22px;height:22px}
@@ -349,25 +348,15 @@ html,body{min-height:100vh}
 .lv-w-foot{display:flex;justify-content:space-between;direction:ltr;margin-top:8px;font-size:12px;color:#D6CAB6}
 .lv-w-empty{text-align:center;padding:60px 0}
 
-/* press and hold: slow while holding, quick on release */
-.journal-list-item{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .16s cubic-bezier(.23,1,.32,1)}
-#journals-list-view:not(.edit-mode) .journal-list-item:active{transform:scale(.96);transition:transform .45s cubic-bezier(.23,1,.32,1)}
+.journal-list-item{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .luna-sheet{transition:translate .25s cubic-bezier(.32,.72,0,1)}
 @starting-style{.luna-sheet{translate:0 100%}}
-@media (prefers-reduced-motion:reduce){.journal-list-item:active{transform:none!important}.luna-sheet{transition:none}}
+@media (prefers-reduced-motion:reduce){.luna-sheet{transition:none}}
 
-/* touch feedback: quick press, softer release */
-.header-action-btn,#add-journal-fab,.timeline-top-bar button,.composer-header button,.toolbar-btn,.lv-swap,.luna-mood-btn,.luna-chip,.lv-past,.luna-card.luna-streak,.insights-widget,.emotion-day-card,#lv-question,.modal-actions button{transition:transform .2s cubic-bezier(.23,1,.32,1),background-color .16s}
-.header-action-btn:active,#add-journal-fab:active,.timeline-top-bar button:active,.toolbar-btn:active,.lv-swap:active,.luna-mood-btn:active{transform:scale(.88);transition-duration:.1s}
-.composer-header button:active,.luna-chip:active,.lv-past:active,.emotion-day-card:active,.modal-actions button:active{transform:scale(.95);transition-duration:.1s}
-.luna-card.luna-streak:active,.insights-widget:active,#lv-question:active:not(:has(.lv-swap:active)){transform:scale(.98);transition-duration:.1s}
-.pin-key{transition:transform .2s cubic-bezier(.23,1,.32,1),background-color .2s}
-.pin-key.active,.pin-key:active{transform:scale(.9);transition-duration:.08s}
 .pin-dot{transition:background-color .15s,scale .2s cubic-bezier(.23,1,.32,1)}
 .pin-dot.filled{scale:1.2}
 .lv-then small{font-size:13px}.lv-then h3{margin:4px 0 12px;font-size:18px}.lv-then p{font-size:20px;line-height:1.5;max-height:45dvh;overflow:auto;overflow-wrap:anywhere}
 .lv-then button{width:100%;margin-top:18px;padding:14px;border-radius:99px;background:#D6CAB6;color:#000;font-weight:700}
-@media (prefers-reduced-motion:reduce){button:active,.pin-key.active,.emotion-day-card:active,#lv-question:active,.luna-card.luna-streak:active,.insights-widget:active{transform:none!important}.pin-dot.filled{scale:1}}
 
 /* question card: shuffle sits where the feather was */
 #lv-question .lv-swap{grid-column:2;grid-row:1;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:#452829;color:#F6F5EF;padding:0}
@@ -526,11 +515,10 @@ body .loader::after{content:none}
 .modal-overlay{transition:opacity .16s ease-out,display .16s allow-discrete}
 .modal-content,.modal-overlay[style*="display: none"] .modal-content{translate:none}
 @starting-style{.modal-overlay{opacity:0}}
-.journal-list-item,#journals-list-view:not(.edit-mode) .journal-list-item:active{transition:transform .12s ease-out}
-#journals-list-view:not(.edit-mode) .journal-list-item:active,.header-action-btn:active,#add-journal-fab:active,.timeline-top-bar button:active,.toolbar-btn:active,.lv-swap:active,.luna-mood-btn:active{transform:scale(.97)}
-@media (prefers-reduced-motion:reduce){#journals-list-view:not(.edit-mode) .journal-list-item:active,button:active{transform:none!important}}
 
-/* Soft press: no shrinking, just a gentle dim that eases back */
-button:not(.pin-key),.journal-list-item,.luna-card,.insights-widget,.emotion-day-card,#lv-question{transition:opacity .25s ease-out!important}
-button:active,.journal-list-item:active,.luna-card:active,.insights-widget:active,.emotion-day-card:active,#lv-question:active,.pin-key.active,#journals-list-view:not(.edit-mode) .journal-list-item:active{transform:none!important}
-button:not(.pin-key):active,.journal-list-item:active,.luna-card.luna-streak:active,.insights-widget:active,.emotion-day-card:active{opacity:.75;transition-duration:.08s!important}
+/* Press: a small, solid shrink. One rule for every tap target. */
+button,.journal-list-item,.luna-card,.insights-widget,.emotion-day-card,#lv-question{transition:scale .12s,background-color .2s}
+button:active:not(:disabled),.pin-key.active,.emotion-day-card:active{scale:.95}
+/* large surfaces move less so they don't feel heavy */
+#journals-list-view:not(.edit-mode) .journal-list-item:active,.luna-card.luna-streak:active,.insights-widget:active,#lv-question:active:not(:has(.lv-swap:active)){scale:.98}
+@media (prefers-reduced-motion:reduce){button,.journal-list-item,.luna-card,.insights-widget,.emotion-day-card,#lv-question{transition:none}button:active:not(:disabled),.pin-key.active,.journal-list-item:active,.luna-card:active,.insights-widget:active,.emotion-day-card:active,#lv-question:active{scale:none!important}}
